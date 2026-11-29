@@ -27,7 +27,7 @@ export default function Nav({ items, home = '#top' }: { items: Item[]; home?: st
     >
       <div
         className={`mx-auto flex max-w-[1400px] items-center justify-between gap-4 px-4 py-3 transition-colors duration-300 sm:px-8 ${
-          scrolled ? 'bg-paper/85 backdrop-blur-md' : ''
+          scrolled ? 'bg-paper/95 shadow-[0_1px_0_var(--rule)]' : ''
         }`}
       >
         <a href={home} className="group flex items-center gap-2" aria-label="Aayush Sharma — home">

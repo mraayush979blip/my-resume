@@ -15,12 +15,14 @@ import Footer from '../components/Footer';
 import { Arrow, GitHubIcon, LinkedInIcon } from '../components/Icons';
 import { useSmoothScroll } from '../components/useSmoothScroll';
 import { WorkBook, WorkList } from '../components/WorkBook';
+import StudentWall from '../components/StudentWall';
 import { asset, posts, profile, projects, toolbox } from '../data';
 
 
 const navItems = [
   { label: 'About', href: '#about' },
   { label: 'Work', href: '#work' },
+  { label: 'Students', href: '#students' },
   { label: 'Toolbox', href: '#toolbox' },
   { label: 'Writing', href: '#writing' },
   { label: 'Contact', href: '#contact' },
@@ -217,8 +219,7 @@ function About() {
         <SectionHead n="01" label="About" />
         <ScrollReveal
           baseOpacity={0.12}
-          enableBlur
-          blurStrength={6}
+          enableBlur={false}
           baseRotation={1}
           wordAnimationEnd="bottom 55%"
           textClassName="display !text-[clamp(1.9rem,4.6vw,4.2rem)] !leading-[1.08] !font-semibold tracking-tight"
@@ -280,11 +281,24 @@ function Work() {
   );
 }
 
+function Students() {
+  return (
+    <section id="students" className="overflow-hidden py-24 sm:py-32">
+      <div className="mx-auto max-w-[1400px] px-4 sm:px-8">
+        <SectionHead n="03" label="Students">
+          <p className="label hidden text-muted sm:block">LevelOne · on LinkedIn</p>
+        </SectionHead>
+      </div>
+      <StudentWall />
+    </section>
+  );
+}
+
 function Toolbox() {
   return (
     <section id="toolbox" className="px-4 py-24 sm:px-8 sm:py-32">
       <div className="mx-auto max-w-[1400px]">
-        <SectionHead n="03" label="Toolbox">
+        <SectionHead n="04" label="Toolbox">
           <p className="label hidden text-muted sm:block">what I reach for</p>
         </SectionHead>
         <div>
@@ -318,7 +332,7 @@ function Writing() {
         <div className="mb-14 grid gap-8 lg:grid-cols-12">
           <div className="lg:col-span-7">
             <p className="label mb-6 text-day/60">
-              <span className="text-accent">04</span> — Writing
+              <span className="text-accent">05</span> — Writing
             </p>
             <h2 className="display text-[clamp(2.6rem,6vw,5.5rem)] font-extrabold">
               I write about what I build, and what breaks.
@@ -397,7 +411,7 @@ function Contact() {
   return (
     <section id="contact" className="px-4 pb-16 pt-24 sm:px-8 sm:pt-36">
       <div className="mx-auto max-w-[1400px]">
-        <SectionHead n="05" label="Contact" />
+        <SectionHead n="06" label="Contact" />
         <SplitText
           text="Got something that needs to ship?"
           tag="h2"
@@ -488,6 +502,7 @@ export default function Home() {
           <Marquee />
           <About />
           <Work />
+          <Students />
           <Toolbox />
           <Writing />
           <Contact />

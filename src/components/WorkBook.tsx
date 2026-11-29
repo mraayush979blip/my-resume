@@ -63,7 +63,7 @@ function Visual({ p, rounded = true, panel = true }: { p: Project; rounded?: boo
   }
   return (
     <div className={`relative size-full overflow-hidden bg-black/30 ${r}`}>
-      <img src={asset(p.image)} alt={p.imageAlt} loading="lazy" className="absolute inset-0 size-full object-cover" />
+      <img src={asset(p.image)} alt={p.imageAlt} loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover" />
       {panel && p.overlay && p.panel && (
         <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/85 via-black/45 to-black/10 p-6 text-white sm:p-8">
           <Panel p={p} />
@@ -275,7 +275,9 @@ export function WorkBook() {
     () => {
       const leaves = gsap.utils.toArray<HTMLElement>('[data-leaf]');
       const shades = leaves.map(l => l.querySelectorAll<HTMLElement>('[data-shade]'));
+      const lastShade: string[] = [];
       const backdrops = gsap.utils.toArray<HTMLElement>('[data-backdrop]');
+      const base = pin.current?.querySelector<HTMLElement>('[data-base]');
       let shown = -2;
       const setZ = () => {
         let opened = 0;
@@ -283,6 +285,22 @@ export function WorkBook() {
         leaves.forEach(leaf => {
           if (Number(gsap.getProperty(leaf, 'rotationY')) < -90) past += 1;
         });
+        // only the pages you can actually see are rendered: the top page on each side and any page mid-turn
+        const rots = leaves.map(l => Number(gsap.getProperty(l, 'rotationY')));
+        let lastDone = -1;
+        rots.forEach((r, k) => {
+          if (r <= -179.5) lastDone = k;
+        });
+        let firstIdle = L;
+        for (let k = L - 1; k >= 0; k--) if (rots[k] >= -0.5) firstIdle = k;
+        leaves.forEach((leaf, k) => {
+          const v = k >= lastDone && k <= firstIdle ? 'visible' : 'hidden';
+          if (leaf.style.visibility !== v) leaf.style.visibility = v;
+        });
+        if (base) {
+          const v = firstIdle < L ? 'hidden' : 'visible';
+          if (base.style.visibility !== v) base.style.visibility = v;
+        }
         const active = past - 2; // project index, or <0 for cover / contents
         if (active !== shown) {
           shown = active;
@@ -291,9 +309,13 @@ export function WorkBook() {
         leaves.forEach((leaf, k) => {
           const rot = Number(gsap.getProperty(leaf, 'rotationY'));
           if (rot <= -179) opened = k + 1;
-          leaf.style.zIndex = String(rot < -90 ? k + 1 : L + 2 - k);
-          const curl = Math.sin((Math.abs(rot) * Math.PI) / 180);
-          shades[k].forEach(s => (s.style.opacity = String(curl * 0.45)));
+          const z = String(rot < -90 ? k + 1 : L + 2 - k);
+          if (leaf.style.zIndex !== z) leaf.style.zIndex = z;
+          const curl = (Math.round(Math.sin((Math.abs(rot) * Math.PI) / 180) * 45) / 100).toString();
+          if (lastShade[k] !== curl) {
+            lastShade[k] = curl;
+            shades[k].forEach(s => (s.style.opacity = curl));
+          }
         });
         if (label.current)
           label.current.textContent =
@@ -315,7 +337,7 @@ export function WorkBook() {
         start: 'top top',
         end: () => `+=${window.innerHeight * 0.75 * L}`,
         pin: true,
-        scrub: 0.6,
+        scrub: 0.25,
         animation: tl,
         onUpdate: self => {
           if (bar.current) bar.current.style.transform = `scaleX(${self.progress})`;
@@ -342,7 +364,7 @@ export function WorkBook() {
       <div aria-hidden className="pointer-events-none absolute inset-0">
         {projects.map(p => (
           <div key={p.slug} data-backdrop className="book-backdrop absolute inset-0" style={{ background: p.tone }}>
-            {p.image && <img src={asset(p.image)} alt="" loading="lazy" className="size-full scale-105 object-cover blur-md" />}
+            {p.image && <img src={asset(p.image.replace('img/', 'img/blur/'))} alt="" loading="lazy" decoding="async" className="size-full object-cover" />}
           </div>
         ))}
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_55%,color-mix(in_oklab,var(--paper)_55%,transparent)_100%)]" />
@@ -353,14 +375,14 @@ export function WorkBook() {
         style={{ width: 'min(1240px, 94vw, calc((100svh - 9rem) * 1.6))', aspectRatio: '1.6', perspective: '2800px' }}
       >
         {/* book block shadow + page edges: right half always, left half once it opens */}
-        <div className="absolute -bottom-4 right-[-8px] top-3 w-1/2 rounded-[10px] bg-black/25 blur-2xl dark:bg-black/60" />
+        <div className="absolute inset-y-0 right-0 w-[calc(50%-14px)] rounded-[6px] shadow-[0_30px_60px_-18px_rgb(0_0_0/0.45)] dark:shadow-[0_30px_60px_-18px_rgb(0_0_0/0.8)]" />
         <div className="absolute -bottom-[6px] right-[0.6%] h-3 w-[calc(50%-14px)] rounded-b-md bg-[repeating-linear-gradient(0deg,#e8e2d4_0_1px,#f6f2e9_1px_3px)] shadow-sm" />
         <div data-left className="invisible absolute inset-y-0 left-0 w-1/2">
-          <div className="absolute -bottom-4 left-[-8px] top-3 w-full rounded-[10px] bg-black/25 blur-2xl dark:bg-black/60" />
+          <div className="absolute inset-y-0 left-0 w-[calc(100%-14px)] rounded-[6px] shadow-[0_30px_60px_-18px_rgb(0_0_0/0.45)] dark:shadow-[0_30px_60px_-18px_rgb(0_0_0/0.8)]" />
           <div className="absolute -bottom-[6px] left-[1.2%] h-3 w-[calc(100%-14px)] rounded-b-md bg-[repeating-linear-gradient(0deg,#e8e2d4_0_1px,#f6f2e9_1px_3px)] shadow-sm" />
         </div>
 
-        <div className="absolute inset-y-0 right-0 overflow-hidden rounded-[6px]" style={{ width: PAGE_W }}>
+        <div data-base className="absolute inset-y-0 right-0 overflow-hidden rounded-[6px]" style={{ width: PAGE_W }}>
           <ImagePage p={projects[n - 1]} i={n - 1} />
         </div>
 
@@ -410,16 +432,9 @@ export function WorkList() {
         cards.forEach((card, i) => {
           const next = cards[i + 1];
           if (!next) return;
-          gsap.fromTo(
-            card,
-            { scale: 1, filter: 'brightness(1)' },
-            {
-              scale: 0.9 + i * 0.006,
-              filter: 'brightness(0.75)',
-              ease: 'none',
-              scrollTrigger: { trigger: next, start: 'top bottom', end: 'top 15%', scrub: 0.5 },
-            }
-          );
+          const st = { trigger: next, start: 'top bottom', end: 'top 15%', scrub: 0.5 };
+          gsap.fromTo(card, { scale: 1 }, { scale: 0.9 + i * 0.006, ease: 'none', scrollTrigger: st });
+          gsap.fromTo(card.querySelector('[data-dim]'), { opacity: 0 }, { opacity: 0.3, ease: 'none', scrollTrigger: { ...st } });
         });
       });
       return () => mm.revert();
@@ -433,12 +448,13 @@ export function WorkList() {
         <article
           key={i}
           data-mcard
-          className="sticky origin-top overflow-hidden rounded-2xl shadow-[0_-12px_40px_-18px_rgb(0_0_0/0.45)]"
+          className="sticky origin-top overflow-hidden rounded-2xl will-change-transform shadow-[0_-12px_40px_-18px_rgb(0_0_0/0.45)]"
           style={{ background: p.tone, color: p.ink, top: `calc(4.5rem + ${i * 8}px)` }}
         >
           <div className="aspect-[16/9] max-h-[30svh] w-full">
             <Visual p={p} rounded={false} panel={false} />
           </div>
+          <span data-dim className="pointer-events-none absolute inset-0 z-10 bg-black opacity-0" />
           <div className="p-5 sm:p-8">
             <p className="flex justify-between font-mono text-[11px] uppercase tracking-wider opacity-70">
               <span>{pad(i + 1)} / {pad(n)} · {p.kind}</span>

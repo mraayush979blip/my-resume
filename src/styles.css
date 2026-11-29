@@ -66,20 +66,21 @@ body {
   color: #fff;
 }
 
-/* paper grain — keeps flat colour from looking like a template */
+/* paper grain — keeps flat colour from looking like a template.
+   A small pre-rendered tile, no blend mode, so scrolling doesn't repaint the whole screen. */
 .grain::after {
   content: '';
   position: fixed;
-  inset: -50%;
+  inset: 0;
   pointer-events: none;
   z-index: 60;
-  opacity: 0.07;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  mix-blend-mode: multiply;
+  opacity: 0.35;
+  background: url('/assets/img/grain.png') repeat;
+  background-size: 160px;
 }
 [data-theme='dark'] .grain::after {
-  mix-blend-mode: screen;
-  opacity: 0.05;
+  opacity: 0.18;
+  filter: invert(1);
 }
 
 .display {
@@ -152,11 +153,36 @@ body {
 
 .book-backdrop {
   opacity: 0;
-  transition: opacity 0.9s ease;
+  visibility: hidden;
+  transition: opacity 0.9s ease, visibility 0s linear 0.9s;
+}
+.book-backdrop.is-on {
+  visibility: visible;
+  transition: opacity 0.9s ease, visibility 0s;
 }
 .book-backdrop.is-on {
   opacity: 0.8;
 }
 [data-theme='dark'] .book-backdrop.is-on {
   opacity: 0.7;
+}
+
+/* student post marquee — transform-only, pauses on hover */
+.marquee-track {
+  animation: marquee 90s linear infinite;
+  will-change: transform;
+}
+.marquee-reverse {
+  animation-direction: reverse;
+}
+.marquee-row:hover .marquee-track {
+  animation-play-state: paused;
+}
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee-row { overflow-x: auto; }
+  .marquee-track { animation: none; }
 }
