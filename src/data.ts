@@ -7,7 +7,7 @@ export const profile = {
   linkedin: 'https://www.linkedin.com/in/aayush-sharma-2013d',
   school: 'Acropolis Institute of Technology & Research, Indore',
   degree: 'B.Tech CS & Cyber Security · Class of 2029',
-  now: 'Building Mahaurja Plant OS',
+  now: 'Building Mahaurja Plant ERP',
   nowDetail: 'the B2B SaaS ERP that runs India’s third-largest biomass plant. Previously Full Stack Dev Intern at Apex Stride 24 (completed); LevelOne on the side.',
 };
 
@@ -27,6 +27,8 @@ export type Project = {
   image?: string;
   panel?: string[]; // typographic stand-in when there's no screenshot
   overlay?: boolean; // draw the panel on top of the image
+  badge?: string; // a highlighted tag shown next to the name
+  contain?: boolean; // branded artwork with a logo: never crop it
   imageAlt?: string;
   url?: string;
   repo?: string;
@@ -45,8 +47,9 @@ export type Project = {
 export const projects: Project[] = [
   {
     slug: 'mahaurja-erp',
-    name: 'Mahaurja Plant OS',
-    short: 'Plant OS',
+    name: 'Mahaurja Plant ERP',
+    short: 'Plant ERP',
+    badge: 'India’s 3rd-largest biomass plant',
     kind: 'Industrial SaaS · ERP',
     year: '2026',
     status: 'In production',
@@ -190,8 +193,9 @@ export const projects: Project[] = [
     status: 'Live',
     tone: '#1d5a3a',
     ink: '#eaf3ec',
-    image: 'img/agriverse_fields.webp',
-    imageAlt: 'Crop rows growing through mulching film',
+    image: 'img/agriverse_brand.webp',
+    contain: true,
+    imageAlt: 'Crop rows on mulching film with the Dharaa logo',
     url: 'https://agriversllp.in/',
     oneLiner: 'Website, product catalogue and enquiry system for Dharaa mulching sheets, made by AgriVerse LLP.',
     summary:
@@ -232,8 +236,9 @@ export const projects: Project[] = [
     tone: '#b4532a',
     ink: '#fbefe4',
     logo: 'img/logo_petricor.png',
-    image: 'img/petricor_herbs.webp',
-    imageAlt: 'Bowls of herbal powders, seeds and dried spices',
+    image: 'img/petricor_brand.webp',
+    contain: true,
+    imageAlt: 'Herbal powder and holy basil with the Petricor logo',
     url: 'https://petricor.co.in/',
     oneLiner: 'Export platform for lab-tested herbal extracts, straight from farms in Neemuch.',
     summary:
@@ -315,8 +320,9 @@ export const projects: Project[] = [
     tone: '#e7b53c',
     ink: '#1c1a14',
     logo: 'img/logo_gocanteen.png',
-    image: 'img/gocanteen_thali.webp',
-    imageAlt: 'A steel thali with rice, curries, dal and papad',
+    image: 'img/gocanteen_brand.webp',
+    contain: true,
+    imageAlt: 'South Indian meal on a banana leaf with the GoCanteen logo',
     panel: ['order #A-42  ·  ₹85  ·  paid via UPI', '  ✓ received by kitchen', '  ✓ preparing', '  ✓ ready for pickup', '→ token A-42, counter 2'],
     url: 'https://gocanteen.in',
     oneLiner: 'Pre-order lunch from class, pay by UPI, pick it up when the kitchen says it’s ready.',
@@ -445,8 +451,9 @@ export const projects: Project[] = [
     status: 'Live',
     tone: '#7a2c1e',
     ink: '#fbeee6',
-    image: 'img/bhavna_mehndi.webp',
-    imageAlt: 'Bridal mehndi on both palms',
+    image: 'img/bhavna_brand.webp',
+    contain: true,
+    imageAlt: 'Bhawna Arts logo',
     url: 'https://bhavnaarts.vercel.app/',
     oneLiner: 'Booking site and design gallery for a bridal mehndi artist in Ujjain.',
     summary:

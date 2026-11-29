@@ -64,7 +64,15 @@ function Visual({ p, rounded = true, panel = true }: { p: Project; rounded?: boo
   }
   return (
     <div className={`relative size-full overflow-hidden bg-black/30 ${r}`}>
-      <img src={asset(p.image)} alt={p.imageAlt} loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover" />
+      {p.contain ? (
+        <>
+          {/* branded artwork: show all of it, and fill the rest of the page with a soft blur of the same image */}
+          <img src={asset(p.image)} alt="" aria-hidden loading="lazy" decoding="async" className="absolute inset-0 size-full scale-125 object-cover opacity-80 blur-2xl" />
+          <img src={asset(p.image)} alt={p.imageAlt} loading="lazy" decoding="async" className="absolute inset-0 size-full object-contain drop-shadow-[0_12px_30px_rgb(0_0_0/0.35)]" />
+        </>
+      ) : (
+        <img src={asset(p.image)} alt={p.imageAlt} loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover" />
+      )}
       {panel && p.overlay && p.panel && (
         <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/85 via-black/45 to-black/10 p-6 text-white sm:p-8">
           <Panel p={p} />
@@ -85,7 +93,12 @@ function TextPage({ p, i }: { p: Project; i: number }) {
           <span className="size-1.5 rounded-full bg-current" /> {p.status}
         </span>
       </div>
-      <h3 className="display mt-[6%] text-[clamp(2.2rem,3.6vw,3.8rem)] font-extrabold">{p.name}</h3>
+      {p.badge && (
+        <span className="mt-[5%] inline-flex w-fit items-center gap-1.5 rounded-full bg-[#e4471c] px-3 py-1 font-mono text-[11px] font-medium uppercase tracking-wider text-white">
+          <span className="size-1.5 rounded-full bg-white" /> {p.badge}
+        </span>
+      )}
+      <h3 className={`display text-[clamp(2.2rem,3.6vw,3.8rem)] font-extrabold ${p.badge ? 'mt-3' : 'mt-[6%]'}`}>{p.name}</h3>
       <p className="mt-4 max-w-md text-[clamp(0.95rem,1.15vw,1.1rem)] leading-snug opacity-90">{p.oneLiner}</p>
       <dl className="mt-[5%] grid grid-cols-2 gap-x-6 gap-y-4">
         {p.stats.map(s => (
@@ -576,18 +589,23 @@ export function WorkList() {
           className="sticky origin-top overflow-hidden rounded-2xl will-change-transform shadow-[0_-12px_40px_-18px_rgb(0_0_0/0.45)]"
           style={{ background: p.tone, color: p.ink, top: `calc(4.5rem + ${i * 8}px)` }}
         >
-          <div className="aspect-[16/9] max-h-[30svh] w-full">
+          <div className="h-[36svh] min-h-[220px] w-full">
             <Visual p={p} rounded={false} panel={false} />
           </div>
           <span data-dim className="pointer-events-none absolute inset-0 z-10 bg-black opacity-0" />
-          <div className="p-5 sm:p-8">
-            <p className="flex justify-between font-mono text-[11px] uppercase tracking-wider opacity-70">
-              <span>{pad(i + 1)} / {pad(n)} · {p.kind}</span>
-              <span>{p.status}</span>
+          <div className="flex min-h-[42svh] flex-col p-6 sm:p-8">
+            <p className="flex justify-between gap-3 font-mono text-[11px] uppercase tracking-wider opacity-70">
+              <span className="truncate">{pad(i + 1)} / {pad(n)} · {p.kind}</span>
+              <span className="shrink-0">{p.status}</span>
             </p>
+            {p.badge && (
+              <span className="mt-4 inline-flex w-fit items-center gap-1.5 rounded-full bg-accent px-3 py-1 font-mono text-[11px] font-medium uppercase tracking-wider text-white shadow-[0_4px_14px_-4px_rgb(228_71_28/0.7)]">
+                <span className="size-1.5 rounded-full bg-white" /> {p.badge}
+              </span>
+            )}
             <h3 className="display mt-3 text-[clamp(2rem,8.5vw,3.5rem)] font-extrabold">{p.name}</h3>
-            <p className="mt-3 text-[15px] leading-snug opacity-90">{p.oneLiner}</p>
-            <dl className="mt-5 grid grid-cols-2 gap-x-5 gap-y-3">
+            <p className="mt-3 text-base leading-snug opacity-90">{p.oneLiner}</p>
+            <dl className="mt-6 grid grid-cols-2 gap-x-5 gap-y-4">
               {p.stats.map(s => (
                 <div key={s.label} className="border-t border-current/25 pt-2">
                   <dd className="display text-lg font-bold">{s.value}</dd>
@@ -595,7 +613,7 @@ export function WorkList() {
                 </div>
               ))}
             </dl>
-            <div className="mt-5">
+            <div className="mt-auto pt-6">
               <Links p={p} compact />
             </div>
           </div>
