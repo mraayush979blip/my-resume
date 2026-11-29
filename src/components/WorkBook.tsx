@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
@@ -199,6 +199,65 @@ function BackCover({ card = false }: { card?: boolean }) {
   );
 }
 
+/* ---------- page curl ---------- */
+
+/** strips a turning page is cut into; each bends a little more, so together they make a curve */
+const STRIPS = 10;
+/** how far (degrees) the free edge runs ahead of the spine at mid-turn */
+const MAX_CURL = 55;
+
+/**
+ * One vertical strip of a turning page, nested inside the previous strip so rotations add up.
+ * Each strip shows its own slice of the front and (mirrored) back page.
+ */
+function Strip({ j, front, back }: { j: number; front: ReactNode; back: ReactNode }) {
+  const slice = (offset: number, content: ReactNode) => (
+    <div className="absolute inset-y-0" style={{ left: `${-offset * 100}%`, width: `${STRIPS * 100}%` }}>
+      {content}
+    </div>
+  );
+  const first = j === 0;
+  const last = j === STRIPS - 1;
+  return (
+    <div
+      data-strip
+      className="absolute top-0 h-full [transform-style:preserve-3d]"
+      style={{
+        left: first ? 0 : 'calc(100% - 1px)', // a hair of overlap hides seams between strips
+        width: first ? `${100 / STRIPS}%` : 'calc(100% + 1px)',
+        transformOrigin: first ? `-${GUTTER}px 50%` : '0 50%',
+      }}
+    >
+      <div className={`absolute inset-0 overflow-hidden [backface-visibility:hidden] ${first ? 'rounded-l-[6px]' : ''} ${last ? 'rounded-r-[6px]' : ''}`}>
+        {slice(j, front)}
+        <span className="pointer-events-none absolute inset-0 bg-black" style={{ opacity: 'var(--shade, 0)' }} />
+      </div>
+      <div className={`absolute inset-0 overflow-hidden [backface-visibility:hidden] [transform:rotateY(180deg)] ${first ? 'rounded-r-[6px]' : ''} ${last ? 'rounded-l-[6px]' : ''}`}>
+        {slice(STRIPS - 1 - j, back)}
+        <span className="pointer-events-none absolute inset-0 bg-black" style={{ opacity: 'var(--shade, 0)' }} />
+      </div>
+      {!last && <Strip j={j + 1} front={front} back={back} />}
+    </div>
+  );
+}
+
+/** Bend every strip of the curling page for a leaf rotated `rot` degrees (0 → -180). */
+function bendStrips(root: HTMLElement, rot: number) {
+  const strips = root.querySelectorAll<HTMLElement>('[data-strip]');
+  const p = Math.min(1, Math.max(0, -rot / 180));
+  const c = MAX_CURL * Math.sin(Math.PI * p); // flat at the start and end of the turn, most bent half-way
+  const step = -c / (STRIPS - 1);
+  let angle = rot + c * 0.5; // the page's middle stays on the flip angle; the edge leads
+  strips.forEach((el, j) => {
+    const own = j === 0 ? angle : step;
+    if (j > 0) angle += step;
+    el.style.transform = `rotateY(${own.toFixed(2)}deg)`;
+    // darker where the paper turns away from the lamp
+    const shade = 0.5 * Math.abs(Math.sin((angle * Math.PI) / 180));
+    el.style.setProperty('--shade', shade.toFixed(3));
+  });
+}
+
 /*
  * Leaves sit on the right half and rotate around the spine.
  * Leaf 0:   front = cover,      back = text of project 0
@@ -303,6 +362,11 @@ export function WorkBook() {
   const stRef = useRef<ScrollTrigger | null>(null);
   const tlRef = useRef<gsap.core.Timeline | null>(null);
   const L = n + 2; // leaves, including the back cover
+  // the paper page currently mid-turn is drawn as a bending strip version; covers stay stiff
+  const [curling, setCurling] = useState<number | null>(null);
+  const syncRef = useRef<() => void>(() => {});
+  // bend the freshly mounted curl page before it is painted
+  useLayoutEffect(() => syncRef.current(), [curling]);
 
   useGSAP(
     () => {
@@ -319,8 +383,21 @@ export function WorkBook() {
         });
         let firstIdle = L;
         for (let k = L - 1; k >= 0; k--) if (rots[k] >= -0.5) firstIdle = k;
+        // which paper page is mid-turn (not the stiff covers: first and last leaf)
+        let turning: number | null = null;
+        rots.forEach((r, k) => {
+          if (k > 0 && k < L - 1 && r < -0.5 && r > -179.5) turning = k;
+        });
+        setCurling(prev => (prev === turning ? prev : turning));
+        const curlEl = pin.current?.querySelector<HTMLElement>('[data-curl]');
+        const curlK = curlEl ? Number(curlEl.dataset.curl) : -1;
+        if (curlEl && curlK >= 0) {
+          const r = rots[curlK];
+          bendStrips(curlEl, r);
+          curlEl.style.zIndex = String(r < -90 ? curlK + 1 : L + 2 - curlK);
+        }
         leaves.forEach((leaf, k) => {
-          const v = k >= lastDone && k <= firstIdle ? 'visible' : 'hidden';
+          const v = k >= lastDone && k <= firstIdle && k !== curlK ? 'visible' : 'hidden';
           if (leaf.style.visibility !== v) leaf.style.visibility = v;
         });
         leaves.forEach((leaf, k) => {
@@ -345,6 +422,7 @@ export function WorkBook() {
                   : `${pad(opened - 1)} / ${pad(n)} · ${projects[opened - 2].name}`;
       };
 
+      syncRef.current = setZ;
       const tl = gsap.timeline({ defaults: { ease: 'power2.inOut' }, onUpdate: setZ });
       tl.fromTo('[data-book]', { xPercent: -25 }, { xPercent: 0, duration: FLIP }, 0);
       tl.fromTo('[data-left]', { autoAlpha: 0 }, { autoAlpha: 1, duration: FLIP * 0.4 }, FLIP * 0.5);
@@ -386,6 +464,11 @@ export function WorkBook() {
     else window.scrollTo({ top: y, behavior: 'smooth' });
   };
 
+  const frontOf = (k: number) =>
+    k === 0 ? <FrontCover /> : k === 1 ? <CoverPage /> : <ImagePage p={projects[k - 2]} i={k - 2} />;
+  const backOf = (k: number) =>
+    k === 0 ? <IndexPage onJump={jump} /> : k === L - 1 ? <BackCover /> : <TextPage p={projects[k - 1]} i={k - 1} />;
+
   return (
     <div ref={pin} className="relative flex h-[100svh] flex-col items-center justify-center gap-6 overflow-hidden px-6 pt-14">
       {/* the book lies on a wooden desk under a warm lamp */}
@@ -409,6 +492,18 @@ export function WorkBook() {
           <div className="absolute -bottom-[6px] left-[1.2%] h-3 w-[calc(100%-14px)] rounded-b-md bg-[repeating-linear-gradient(0deg,#e8e2d4_0_1px,#f6f2e9_1px_3px)] shadow-sm" />
         </div>
 
+        {curling !== null && (
+          <div
+            key={`curl-${curling}`}
+            data-curl={curling}
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 right-0 [transform-style:preserve-3d]"
+            style={{ width: PAGE_W }}
+          >
+            <Strip j={0} front={frontOf(curling)} back={backOf(curling)} />
+          </div>
+        )}
+
         {Array.from({ length: L }, (_, k) => (
           <div
             key={k}
@@ -417,11 +512,11 @@ export function WorkBook() {
             style={{ width: PAGE_W, transformOrigin: `-${GUTTER}px 50%`, zIndex: L + 2 - k }}
           >
             <div className="absolute inset-0 overflow-hidden rounded-[6px] [backface-visibility:hidden]">
-              {k === 0 ? <FrontCover /> : k === 1 ? <CoverPage /> : <ImagePage p={projects[k - 2]} i={k - 2} />}
+              {frontOf(k)}
               <span data-shade className="pointer-events-none absolute inset-0 bg-gradient-to-l from-black/60 via-black/20 to-transparent opacity-0" />
             </div>
             <div className="absolute inset-0 overflow-hidden rounded-[6px] [backface-visibility:hidden] [transform:rotateY(180deg)]">
-              {k === 0 ? <IndexPage onJump={jump} /> : k === L - 1 ? <BackCover /> : <TextPage p={projects[k - 1]} i={k - 1} />}
+              {backOf(k)}
               <span data-shade className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/60 via-black/20 to-transparent opacity-0" />
             </div>
           </div>
