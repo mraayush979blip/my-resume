@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import type { Observer } from 'gsap/Observer';
 import { useGSAP } from '@gsap/react';
 import { Arrow } from './Icons';
 import { lenis } from './useSmoothScroll';
@@ -361,6 +362,8 @@ export function WorkBook() {
   const bar = useRef<HTMLSpanElement>(null);
   const stRef = useRef<ScrollTrigger | null>(null);
   const tlRef = useRef<gsap.core.Timeline | null>(null);
+  const intentRef = useRef<Observer | null>(null);
+  const goRef = useRef<(state: number) => void>(() => {});
   const L = n + 2; // leaves, including the back cover
   // the paper page currently mid-turn is drawn as a bending strip version; covers stay stiff
   const [curling, setCurling] = useState<number | null>(null);
@@ -435,34 +438,127 @@ export function WorkBook() {
       tl.to('[data-book]', { xPercent: 25, duration: FLIP }, close);
       tl.to('[data-right]', { autoAlpha: 0, duration: FLIP * 0.4 }, close + FLIP * 0.5);
       tl.to('[data-rhole]', { opacity: 0, duration: FLIP * 0.4 }, close + FLIP * 0.5);
-      tl.to({}, { duration: GAP * 2 }); // rest on the closed book
+      tl.pause();
       tlRef.current = tl;
+
+      /*
+       * One gesture, one page. The book pins at the top of the screen; while pinned the page scroll
+       * is held and each wheel/trackpad/touch gesture (or arrow key) plays the timeline to the next
+       * resting state. Past the closed back cover (or before the front cover) the page scrolls on.
+       */
+      // resting states: 0 = closed front cover, s = s leaves turned, L = closed back cover
+      const at = (st: number) => (st <= 0 ? 0 : (st - 1) * (FLIP + GAP) + FLIP);
+      let state = 0;
+      let busy = false;
+      let lastEvent = 0;
+
+      const playTo = (target: number, duration = 0.95) => {
+        busy = true;
+        state = target;
+        tl.tweenTo(at(target), {
+          duration,
+          ease: 'power2.inOut',
+          onUpdate: () => {
+            if (bar.current) bar.current.style.transform = `scaleX(${tl.time() / at(L)})`;
+          },
+          onComplete: () => {
+            busy = false;
+          },
+        });
+      };
+
+      const step = (dir: 1 | -1) => {
+        if (busy) return;
+        const target = state + dir;
+        if (target < 0 || target > L) {
+          intent.disable(); // hand scrolling back to the page
+          return;
+        }
+        playTo(target);
+      };
+
+      // a new gesture starts when the input stream has been quiet for a moment, so a trackpad's
+      // momentum tail or a fast wheel spin still counts as a single page
+      const newGesture = () => {
+        const now = performance.now();
+        const fresh = now - lastEvent > 180;
+        lastEvent = now;
+        return fresh;
+      };
+
+      const onKey = (e: KeyboardEvent) => {
+        if (e.target instanceof HTMLElement && e.target.closest('input, textarea')) return;
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        const back = ['ArrowUp', 'ArrowLeft', 'PageUp'].includes(e.key) || (e.key === ' ' && e.shiftKey);
+        const next = !back && ['ArrowDown', 'ArrowRight', 'PageDown', ' '].includes(e.key);
+        if (!back && !next) return;
+        e.preventDefault();
+        step(back ? -1 : 1);
+      };
+
+      const intent = ScrollTrigger.observe({
+        type: 'wheel,touch',
+        wheelSpeed: -1,
+        tolerance: 8,
+        preventDefault: true,
+        onUp: () => newGesture() && step(1), // wheel down / finger up → next page
+        onDown: () => newGesture() && step(-1),
+        onEnable(self) {
+          lenis?.stop();
+          const saved = self.scrollY();
+          const hold = () => self.scrollY(saved);
+          (self as unknown as { _hold: () => void })._hold = hold;
+          document.addEventListener('scroll', hold, { passive: false });
+          window.addEventListener('keydown', onKey);
+          lastEvent = performance.now(); // the gesture that brought us here doesn't also turn a page
+        },
+        onDisable(self) {
+          document.removeEventListener('scroll', (self as unknown as { _hold: () => void })._hold);
+          window.removeEventListener('keydown', onKey);
+          lenis?.start();
+        },
+      });
+      intent.disable();
+      intentRef.current = intent;
+      goRef.current = (target: number) => {
+        if (busy || target === state) return;
+        playTo(target, Math.min(2.4, 0.45 + 0.25 * Math.abs(target - state)));
+      };
 
       stRef.current = ScrollTrigger.create({
         trigger: pin.current,
         start: 'top top',
-        end: () => `+=${window.innerHeight * 0.75 * L}`,
+        end: '+=200',
         pin: true,
-        scrub: 0.25,
-        animation: tl,
-        onUpdate: self => {
-          if (bar.current) bar.current.style.transform = `scaleX(${self.progress})`;
+        onEnter: self => {
+          if (intent.isEnabled) return;
+          self.scroll(self.start + 1);
+          intent.enable();
+        },
+        onEnterBack: self => {
+          if (intent.isEnabled) return;
+          self.scroll(self.end - 1);
+          intent.enable();
         },
       });
+
+      // in-page links (nav, "Start a project") must release the hold before they scroll
+      const releaseOnAnchor = (e: MouseEvent) => {
+        if ((e.target as HTMLElement).closest?.('a[href^="#"]')) intent.disable();
+      };
+      document.addEventListener('click', releaseOnAnchor, true);
       setZ();
+
+      return () => {
+        document.removeEventListener('click', releaseOnAnchor, true);
+        intent.kill();
+      };
     },
     { scope: pin }
   );
 
-  const jump = (k: number) => {
-    const st = stRef.current;
-    const tl = tlRef.current;
-    if (!st || !tl) return;
-    const t = ((k + 1) * (FLIP + GAP) + FLIP) / tl.duration();
-    const y = st.start + (st.end - st.start) * t + 2;
-    if (lenis) lenis.scrollTo(y, { duration: 1.4 });
-    else window.scrollTo({ top: y, behavior: 'smooth' });
-  };
+  // contents page: turn straight to a project's spread
+  const jump = (k: number) => goRef.current(k + 2);
 
   const frontOf = (k: number) =>
     k === 0 ? <FrontCover /> : k === 1 ? <CoverPage /> : <ImagePage p={projects[k - 2]} i={k - 2} />;
@@ -530,7 +626,7 @@ export function WorkBook() {
         <span className="relative h-px flex-1 overflow-hidden bg-white/25">
           <span ref={bar} className="absolute inset-0 origin-left scale-x-0 bg-accent" />
         </span>
-        <span>Scroll ↓ · {pad(n)} projects</span>
+        <span>Scroll to turn a page · {pad(n)} projects</span>
       </div>
     </div>
   );
