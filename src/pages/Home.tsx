@@ -268,9 +268,7 @@ function Work() {
       {desktop ? (
         <WorkBook />
       ) : (
-        <div className="px-3 sm:px-8">
-          <WorkList />
-        </div>
+        <WorkList />
       )}
     </section>
   );
