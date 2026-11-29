@@ -67,8 +67,9 @@ export default function ThankYou() {
           defaults: { ease: 'power3.out' },
           scrollTrigger: {
             trigger: root.current,
-            start: 'top 80%',
-            end: 'center 55%',
+            start: 'top 85%',
+            // phones: end where the page can actually scroll to (the section sits near the very bottom)
+            end: () => (window.innerWidth < 768 ? 'bottom bottom' : 'center 55%'),
             scrub: 0.8,
             onLeave: startFloat,
             onEnterBack: stopFloat,
@@ -76,9 +77,10 @@ export default function ThankYou() {
         });
 
         // 1. scattered letters fly into place
+        const small = window.innerWidth < 768;
         tl.from(chars, {
-          xPercent: () => gsap.utils.random(-140, 140),
-          yPercent: () => gsap.utils.random(-220, 160),
+          xPercent: () => gsap.utils.random(small ? -80 : -140, small ? 80 : 140),
+          yPercent: () => gsap.utils.random(small ? -130 : -220, small ? 110 : 160),
           rotation: () => gsap.utils.random(-70, 70),
           scale: () => gsap.utils.random(0.25, 1.7),
           opacity: 0,
@@ -119,9 +121,9 @@ export default function ThankYou() {
     <section
       ref={root}
       aria-label="Thank you"
-      className="relative flex min-h-[100svh] flex-col justify-center overflow-hidden px-4 py-24 sm:px-8"
+      className="relative flex flex-col justify-center overflow-hidden px-4 py-20 sm:px-8 md:min-h-[100svh] md:py-24"
     >
-      <h2 className="display mx-auto w-full max-w-[1400px] text-[clamp(6rem,30vw,30rem)] font-extrabold !leading-[0.8] tracking-[-0.06em]">
+      <h2 className="display mx-auto w-full max-w-[1400px] text-[36vw] font-extrabold !leading-[0.8] tracking-[-0.06em] md:text-[clamp(6rem,30vw,30rem)]">
         {lines.map((line, li) => (
           <span key={line.text} className={`flex ${line.align}`}>
             {Array.from(line.text).map((ch, i) => (
@@ -138,11 +140,11 @@ export default function ThankYou() {
         ))}
       </h2>
 
-      <div data-after className="mx-auto mt-10 flex w-full max-w-[1400px] items-center justify-between gap-6">
+      <div data-after className="mx-auto mt-10 flex w-full max-w-[1400px] flex-col gap-5 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
         <p className="label text-muted">for scrolling all the way down</p>
         <button
           onClick={toTop}
-          className="group inline-flex items-center gap-2 rounded-full border border-ink/80 px-5 py-2.5 text-sm font-medium transition-colors hover:bg-ink hover:text-paper"
+          className="group inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full border border-ink/80 px-5 py-3 text-sm font-medium transition-colors hover:bg-ink hover:text-paper sm:py-2.5"
         >
           Back to top <span className="transition-transform group-hover:-translate-y-0.5">↑</span>
         </button>
