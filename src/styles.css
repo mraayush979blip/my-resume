@@ -151,22 +151,6 @@ body {
   50% { transform: translateX(6px); }
 }
 
-.book-backdrop {
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.9s ease, visibility 0s linear 0.9s;
-}
-.book-backdrop.is-on {
-  visibility: visible;
-  transition: opacity 0.9s ease, visibility 0s;
-}
-.book-backdrop.is-on {
-  opacity: 0.8;
-}
-[data-theme='dark'] .book-backdrop.is-on {
-  opacity: 0.7;
-}
-
 /* student post marquee — transform-only, keeps moving under the cursor */
 .marquee-track {
   animation: marquee 90s linear infinite;

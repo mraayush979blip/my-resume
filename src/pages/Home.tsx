@@ -28,13 +28,12 @@ const navItems = [
 
 /* ---------- small building blocks ---------- */
 
-function Reveal({ children, delay = 0, className = '' }: { children: ReactNode; delay?: number; className?: string }) {
+function Reveal({ children, delay = 0, className = '', onLoad = false }: { children: ReactNode; delay?: number; className?: string; onLoad?: boolean }) {
   return (
     <motion.div
       className={className}
       initial={{ opacity: 0, y: 28 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '-10% 0px' }}
+      {...(onLoad ? { animate: { opacity: 1, y: 0 } } : { whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: '-10% 0px' } })}
       transition={{ duration: 0.9, delay, ease: [0.2, 0.8, 0.2, 1] }}
     >
       {children}
@@ -99,6 +98,7 @@ function Hero() {
   const photoY = useTransform(scrollYProgress, [0, 1], [0, 160]);
   const photoR = useTransform(scrollYProgress, [0, 1], [-3, 4]);
   const nameX = useTransform(scrollYProgress, [0, 1], [0, -120]);
+  const wide = useIsDesktop();
 
   return (
     <section ref={ref} id="top" className="relative flex min-h-[100svh] flex-col px-4 pb-8 pt-24 sm:px-8 sm:pt-28">
@@ -115,7 +115,7 @@ function Hero() {
         </div>
 
         <div className="relative mt-10 flex-1 sm:mt-14">
-          <motion.div style={{ x: nameX }} className="relative z-10">
+          <motion.div style={wide ? { x: nameX } : undefined} className="relative z-10">
             <h1 className="display text-[clamp(4.2rem,17vw,16rem)] lg:text-[clamp(8rem,14.5vw,15rem)] font-extrabold">
               <SplitText text="Aayush" tag="span" splitType="chars" delay={45} duration={1.1} trigger="load" textAlign="left" mask hoverEffect="none" className="block" />
               <span className="flex items-end gap-[0.12em]">
@@ -132,7 +132,7 @@ function Hero() {
 
           {/* pinned photo */}
           <motion.figure
-            style={{ y: photoY, rotate: photoR }}
+            style={wide ? { y: photoY, rotate: photoR } : { rotate: -3 }}
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: 0.5, duration: 1, ease: [0.2, 0.8, 0.2, 1] }}
@@ -148,7 +148,7 @@ function Hero() {
         </div>
 
         <div className="mt-10 grid gap-8 lg:mt-6 lg:grid-cols-12 lg:items-end">
-          <Reveal delay={0.9} className="lg:col-span-7">
+          <Reveal onLoad delay={0.6} className="lg:col-span-7">
             <p className="max-w-2xl text-xl leading-snug text-ink-2 sm:text-2xl">
               I build{' '}
               <RotatingText
@@ -163,13 +163,13 @@ function Hero() {
               for real clients — eleven shipped so far, from a plant ERP to a mehndi studio, while doing a B.Tech in CS & Cyber Security.
             </p>
           </Reveal>
-          <Reveal delay={1.05} className="flex flex-wrap gap-3 lg:col-span-5 lg:justify-end">
+          <Reveal onLoad delay={0.75} className="flex flex-wrap gap-3 lg:col-span-5 lg:justify-end">
             <Btn href="#work" primary>See the work</Btn>
             <Btn href="#contact">Get in touch</Btn>
           </Reveal>
         </div>
 
-        <Reveal delay={1.2}>
+        <Reveal onLoad delay={0.9}>
           <dl className="mt-12 grid grid-cols-2 border-t border-rule sm:grid-cols-4">
             {[
               { n: 11, s: '', l: 'projects shipped' },
@@ -199,7 +199,7 @@ function Marquee() {
         texts={['Next.js  ·  Supabase  ·  React 19  ·  Postgres RLS  ·  Gemini  ·  Razorpay  ·  ', 'Shipped, not just built  ·  Security from line one  ·  ']}
         velocity={40}
         numCopies={4}
-        skewWithVelocity={6}
+        skewWithVelocity={0}
         outlineAlternate
         fontSize="clamp(2.4rem, 7vw, 6rem)"
         fontWeight={700}
@@ -218,7 +218,7 @@ function About() {
         <ScrollReveal
           baseOpacity={0.12}
           enableBlur={false}
-          baseRotation={1}
+          baseRotation={0}
           wordAnimationEnd="bottom 55%"
           textClassName="display !text-[clamp(1.9rem,4.6vw,4.2rem)] !leading-[1.08] !font-semibold tracking-tight"
           containerClassName="!my-0"

@@ -164,6 +164,40 @@ function IndexPage({ onJump }: { onJump: (k: number) => void }) {
 
 /* ---------- the book (desktop) ---------- */
 
+function BackCover() {
+  return (
+    <div className="relative flex size-full flex-col justify-between bg-[#1b1a17] p-[9%] text-[#f3efe6]">
+      <p className="font-mono text-[11px] uppercase tracking-[0.18em] opacity-60">Aayush Sharma · Work 2025–26</p>
+      <div>
+        <p className="display text-[clamp(2.6rem,5vw,5rem)] font-extrabold">
+          Your project
+          <br />
+          could be
+          <br />
+          <span className="text-[#ff6a3d]">page 24.</span>
+        </p>
+        <a
+          href="#contact"
+          className="group mt-8 inline-flex items-center gap-2 rounded-full bg-[#f3efe6] px-5 py-3 text-sm font-medium text-[#161513] transition-colors hover:bg-[#ff6a3d] hover:text-white"
+        >
+          Start a project <Arrow className="size-4 transition-transform group-hover:rotate-45" />
+        </a>
+      </div>
+      <div className="flex items-end justify-between font-mono text-[11px] opacity-60">
+        <span>itsaayushsharma.vercel.app</span>
+        {/* a little barcode, like the back of a real notebook */}
+        <span className="flex h-8 items-end gap-[2px]" aria-hidden>
+          {[3, 1, 2, 1, 3, 2, 1, 1, 3, 1, 2, 3, 1, 2, 1, 3, 2].map((w, k) => (
+            <span key={k} className="h-full bg-current" style={{ width: w }} />
+          ))}
+        </span>
+      </div>
+      <span className="pointer-events-none absolute inset-0 bg-[linear-gradient(245deg,rgb(255_255_255/0.1),transparent_45%)]" />
+      <span className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-black/45 to-transparent" />
+    </div>
+  );
+}
+
 /*
  * Leaves sit on the right half and rotate around the spine.
  * Leaf 0:   front = cover,      back = text of project 0
@@ -197,7 +231,7 @@ function SpiralBinding() {
           </defs>
           {/* punched holes */}
           <ellipse data-lhole cx="11" cy="15" rx="4.2" ry="4.6" fill="#141312" opacity="0.85" />
-          <ellipse cx="61" cy="15" rx="4.2" ry="4.6" fill="#141312" opacity="0.85" />
+          <ellipse data-rhole cx="61" cy="15" rx="4.2" ry="4.6" fill="#141312" opacity="0.85" />
           {/* wire shadow on paper */}
           <path d="M11 17 C 13 1, 59 1, 61 17" fill="none" stroke="#000" strokeOpacity="0.28" strokeWidth="4.5" strokeLinecap="round" transform="translate(1.5 3)" />
           {/* wire */}
@@ -258,8 +292,8 @@ function FrontCover() {
  * Leaf 0:     front = collage cover, back = contents
  * Leaf 1:     front = "Selected work", back = text of project 0
  * Leaf k+1:   front = image(k-1),     back = text of project k
- * Under the last leaf on the right: image of the last project.
- * While the cover is shut the whole book is shifted left by half a page so it sits centred.
+ * Last leaf: front = image of the last project, back = back cover — turning it closes the book.
+ * While a cover is shut the whole book is shifted by half a page so the closed book sits centred.
  */
 export function WorkBook() {
   const pin = useRef<HTMLDivElement>(null);
@@ -267,22 +301,15 @@ export function WorkBook() {
   const bar = useRef<HTMLSpanElement>(null);
   const stRef = useRef<ScrollTrigger | null>(null);
   const tlRef = useRef<gsap.core.Timeline | null>(null);
-  const L = n + 1; // leaves
+  const L = n + 2; // leaves, including the back cover
 
   useGSAP(
     () => {
       const leaves = gsap.utils.toArray<HTMLElement>('[data-leaf]');
       const shades = leaves.map(l => l.querySelectorAll<HTMLElement>('[data-shade]'));
       const lastShade: string[] = [];
-      const backdrops = gsap.utils.toArray<HTMLElement>('[data-backdrop]');
-      const base = pin.current?.querySelector<HTMLElement>('[data-base]');
-      let shown = -2;
       const setZ = () => {
         let opened = 0;
-        let past = 0; // leaves turned past 90°: switch the backdrop mid-flip
-        leaves.forEach(leaf => {
-          if (Number(gsap.getProperty(leaf, 'rotationY')) < -90) past += 1;
-        });
         // only the pages you can actually see are rendered: the top page on each side and any page mid-turn
         const rots = leaves.map(l => Number(gsap.getProperty(l, 'rotationY')));
         let lastDone = -1;
@@ -295,15 +322,6 @@ export function WorkBook() {
           const v = k >= lastDone && k <= firstIdle ? 'visible' : 'hidden';
           if (leaf.style.visibility !== v) leaf.style.visibility = v;
         });
-        if (base) {
-          const v = firstIdle < L ? 'hidden' : 'visible';
-          if (base.style.visibility !== v) base.style.visibility = v;
-        }
-        const active = past - 2; // project index, or <0 for cover / contents
-        if (active !== shown) {
-          shown = active;
-          backdrops.forEach((b, k) => b.classList.toggle('is-on', k === active));
-        }
         leaves.forEach((leaf, k) => {
           const rot = Number(gsap.getProperty(leaf, 'rotationY'));
           if (rot <= -179) opened = k + 1;
@@ -317,7 +335,13 @@ export function WorkBook() {
         });
         if (label.current)
           label.current.textContent =
-            opened === 0 ? 'Cover' : opened === 1 ? 'Contents' : `${pad(opened - 1)} / ${pad(n)} · ${projects[opened - 2].name}`;
+            opened === 0
+              ? 'Cover'
+              : opened === 1
+                ? 'Contents'
+                : opened >= L
+                  ? 'The end'
+                  : `${pad(opened - 1)} / ${pad(n)} · ${projects[opened - 2].name}`;
       };
 
       const tl = gsap.timeline({ defaults: { ease: 'power2.inOut' }, onUpdate: setZ });
@@ -327,7 +351,12 @@ export function WorkBook() {
       leaves.forEach((leaf, k) => {
         tl.to(leaf, { rotationY: -180, duration: FLIP }, k * (FLIP + GAP));
       });
-      tl.to({}, { duration: GAP * 2 }); // rest on the last spread
+      // closing: the back cover comes over, the book slides back to the centre
+      const close = (L - 1) * (FLIP + GAP);
+      tl.to('[data-book]', { xPercent: 25, duration: FLIP }, close);
+      tl.to('[data-right]', { autoAlpha: 0, duration: FLIP * 0.4 }, close + FLIP * 0.5);
+      tl.to('[data-rhole]', { opacity: 0, duration: FLIP * 0.4 }, close + FLIP * 0.5);
+      tl.to({}, { duration: GAP * 2 }); // rest on the closed book
       tlRef.current = tl;
 
       stRef.current = ScrollTrigger.create({
@@ -358,14 +387,11 @@ export function WorkBook() {
 
   return (
     <div ref={pin} className="relative flex h-[100svh] flex-col items-center justify-center gap-6 overflow-hidden px-6 pt-14">
-      {/* blurred photo of the open project behind the book */}
+      {/* the book lies on a wooden desk under a warm lamp */}
       <div aria-hidden className="pointer-events-none absolute inset-0">
-        {projects.map(p => (
-          <div key={p.slug} data-backdrop className="book-backdrop absolute inset-0" style={{ background: p.tone }}>
-            {p.image && <img src={asset(p.image.replace('img/', 'img/blur/'))} alt="" loading="lazy" decoding="async" className="size-full object-cover" />}
-          </div>
-        ))}
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_55%,color-mix(in_oklab,var(--paper)_55%,transparent)_100%)]" />
+        <img src={asset('img/desk_wood.webp')} alt="" decoding="async" className="size-full object-cover" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_55%_at_50%_42%,rgb(255_214_160/0.28),transparent_70%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,rgb(20_10_4/0.55)_100%)] dark:bg-[radial-gradient(ellipse_at_center,rgb(0_0_0/0.15)_30%,rgb(0_0_0/0.75)_100%)]" />
       </div>
       <div
         data-book
@@ -373,15 +399,13 @@ export function WorkBook() {
         style={{ width: 'min(1240px, 94vw, calc((100svh - 9rem) * 1.6))', aspectRatio: '1.6', perspective: '2800px' }}
       >
         {/* book block shadow + page edges: right half always, left half once it opens */}
-        <div className="absolute inset-y-0 right-0 w-[calc(50%-14px)] rounded-[6px] shadow-[0_30px_60px_-18px_rgb(0_0_0/0.45)] dark:shadow-[0_30px_60px_-18px_rgb(0_0_0/0.8)]" />
-        <div className="absolute -bottom-[6px] right-[0.6%] h-3 w-[calc(50%-14px)] rounded-b-md bg-[repeating-linear-gradient(0deg,#e8e2d4_0_1px,#f6f2e9_1px_3px)] shadow-sm" />
-        <div data-left className="invisible absolute inset-y-0 left-0 w-1/2">
-          <div className="absolute inset-y-0 left-0 w-[calc(100%-14px)] rounded-[6px] shadow-[0_30px_60px_-18px_rgb(0_0_0/0.45)] dark:shadow-[0_30px_60px_-18px_rgb(0_0_0/0.8)]" />
-          <div className="absolute -bottom-[6px] left-[1.2%] h-3 w-[calc(100%-14px)] rounded-b-md bg-[repeating-linear-gradient(0deg,#e8e2d4_0_1px,#f6f2e9_1px_3px)] shadow-sm" />
+        <div data-right className="absolute inset-y-0 right-0 w-1/2">
+          <div className="absolute inset-y-0 right-0 w-[calc(100%-14px)] rounded-[6px] shadow-[0_35px_60px_-15px_rgb(0_0_0/0.7),0_8px_18px_-6px_rgb(0_0_0/0.5)]" />
+          <div className="absolute -bottom-[6px] right-[1.2%] h-3 w-[calc(100%-14px)] rounded-b-md bg-[repeating-linear-gradient(0deg,#e8e2d4_0_1px,#f6f2e9_1px_3px)] shadow-sm" />
         </div>
-
-        <div data-base className="absolute inset-y-0 right-0 overflow-hidden rounded-[6px]" style={{ width: PAGE_W }}>
-          <ImagePage p={projects[n - 1]} i={n - 1} />
+        <div data-left className="invisible absolute inset-y-0 left-0 w-1/2">
+          <div className="absolute inset-y-0 left-0 w-[calc(100%-14px)] rounded-[6px] shadow-[0_35px_60px_-15px_rgb(0_0_0/0.7),0_8px_18px_-6px_rgb(0_0_0/0.5)]" />
+          <div className="absolute -bottom-[6px] left-[1.2%] h-3 w-[calc(100%-14px)] rounded-b-md bg-[repeating-linear-gradient(0deg,#e8e2d4_0_1px,#f6f2e9_1px_3px)] shadow-sm" />
         </div>
 
         {Array.from({ length: L }, (_, k) => (
@@ -396,7 +420,7 @@ export function WorkBook() {
               <span data-shade className="pointer-events-none absolute inset-0 bg-gradient-to-l from-black/60 via-black/20 to-transparent opacity-0" />
             </div>
             <div className="absolute inset-0 overflow-hidden rounded-[6px] [backface-visibility:hidden] [transform:rotateY(180deg)]">
-              {k === 0 ? <IndexPage onJump={jump} /> : <TextPage p={projects[k - 1]} i={k - 1} />}
+              {k === 0 ? <IndexPage onJump={jump} /> : k === L - 1 ? <BackCover /> : <TextPage p={projects[k - 1]} i={k - 1} />}
               <span data-shade className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/60 via-black/20 to-transparent opacity-0" />
             </div>
           </div>
@@ -405,9 +429,9 @@ export function WorkBook() {
         <SpiralBinding />
       </div>
 
-      <div className="relative z-10 flex w-[min(1240px,94vw)] items-center gap-4 font-mono text-xs uppercase tracking-wider text-ink-2">
+      <div className="relative z-10 flex w-[min(1240px,94vw)] items-center gap-4 font-mono text-xs uppercase tracking-wider text-[#f6eee2] [text-shadow:0_1px_2px_rgb(0_0_0/0.6)]">
         <span ref={label} className="w-80 truncate">Cover</span>
-        <span className="relative h-px flex-1 overflow-hidden bg-rule">
+        <span className="relative h-px flex-1 overflow-hidden bg-white/25">
           <span ref={bar} className="absolute inset-0 origin-left scale-x-0 bg-accent" />
         </span>
         <span>Scroll ↓ · {pad(n)} projects</span>
@@ -418,62 +442,86 @@ export function WorkBook() {
 
 /* ---------- small screens: plain cards ---------- */
 
+/*
+ * Small screens: a card stack inside its own snap-scroller.
+ * Every swipe stops on the next card (scroll-snap-stop: always), so a fast flick can't skip the whole list.
+ * The cards live in a sticky stage; invisible 100svh "steps" underneath give the snap points and drive the animation.
+ */
 export function WorkList() {
-  const wrap = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
 
-  // stacking: each card pins near the top and the one underneath shrinks and dims as the next slides over it
   useGSAP(
     () => {
+      const sc = scroller.current;
+      if (!sc) return;
       const cards = gsap.utils.toArray<HTMLElement>('[data-mcard]');
-      const mm = gsap.matchMedia();
-      mm.add('(prefers-reduced-motion: no-preference)', () => {
-        cards.forEach((card, i) => {
-          const next = cards[i + 1];
-          if (!next) return;
-          const st = { trigger: next, start: 'top bottom', end: 'top 15%', scrub: 0.5 };
-          gsap.fromTo(card, { scale: 1 }, { scale: 0.9 + i * 0.006, ease: 'none', scrollTrigger: st });
-          gsap.fromTo(card.querySelector('[data-dim]'), { opacity: 0 }, { opacity: 0.3, ease: 'none', scrollTrigger: { ...st } });
-        });
+      const dims = cards.map(c => c.querySelector('[data-dim]'));
+      const below = () => sc.clientHeight; // waiting cards sit fully below the screen
+      const tl = gsap.timeline({ defaults: { ease: 'none', duration: 1 } });
+      cards.forEach((card, k) => {
+        if (k === 0) return;
+        tl.fromTo(card, { y: below }, { y: 0, immediateRender: true }, k - 1)
+          .to(cards[k - 1], { scale: 0.92, y: -10 }, k - 1)
+          .to(dims[k - 1], { opacity: 0.35 }, k - 1);
       });
-      return () => mm.revert();
+      ScrollTrigger.create({
+        scroller: sc,
+        trigger: sc.querySelector('[data-steps]'),
+        start: 'top top',
+        end: 'bottom bottom',
+        scrub: true,
+        animation: tl,
+        invalidateOnRefresh: true,
+      });
     },
-    { scope: wrap }
+    { scope: scroller }
   );
 
   return (
-    <div ref={wrap} className="flex flex-col gap-[38svh] pb-[10svh]">
-      {projects.map((p, i) => (
-        <article
-          key={i}
-          data-mcard
-          className="sticky origin-top overflow-hidden rounded-2xl will-change-transform shadow-[0_-12px_40px_-18px_rgb(0_0_0/0.45)]"
-          style={{ background: p.tone, color: p.ink, top: `calc(4.5rem + ${i * 8}px)` }}
-        >
-          <div className="aspect-[16/9] max-h-[30svh] w-full">
-            <Visual p={p} rounded={false} panel={false} />
-          </div>
-          <span data-dim className="pointer-events-none absolute inset-0 z-10 bg-black opacity-0" />
-          <div className="p-5 sm:p-8">
-            <p className="flex justify-between font-mono text-[11px] uppercase tracking-wider opacity-70">
-              <span>{pad(i + 1)} / {pad(n)} · {p.kind}</span>
-              <span>{p.status}</span>
-            </p>
-            <h3 className="display mt-3 text-[clamp(2rem,8.5vw,3.5rem)] font-extrabold">{p.name}</h3>
-            <p className="mt-3 text-[15px] leading-snug opacity-90">{p.oneLiner}</p>
-            <dl className="mt-5 grid grid-cols-2 gap-x-5 gap-y-3">
-              {p.stats.map(s => (
-                <div key={s.label} className="border-t border-current/25 pt-2">
-                  <dd className="display text-lg font-bold">{s.value}</dd>
-                  <dt className="mt-0.5 text-[12px] leading-tight opacity-70">{s.label}</dt>
-                </div>
-              ))}
-            </dl>
-            <div className="mt-5">
-              <Links p={p} compact />
+    <div
+      ref={scroller}
+      className="relative h-[100svh] snap-y snap-mandatory overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    >
+      <div className="sticky top-0 z-10 h-[100svh] overflow-hidden">
+        {projects.map((p, i) => (
+          <article
+            key={i}
+            data-mcard
+            className="absolute inset-x-3 top-16 origin-top overflow-hidden rounded-2xl shadow-[0_-12px_40px_-18px_rgb(0_0_0/0.45)] will-change-transform sm:inset-x-8"
+            style={{ background: p.tone, color: p.ink, zIndex: i + 1 }}
+          >
+            <div className="aspect-[16/9] max-h-[28svh] w-full">
+              <Visual p={p} rounded={false} panel={false} />
             </div>
-          </div>
-        </article>
-      ))}
+            <span data-dim className="pointer-events-none absolute inset-0 z-10 bg-black opacity-0" />
+            <div className="p-5 sm:p-8">
+              <p className="flex justify-between font-mono text-[11px] uppercase tracking-wider opacity-70">
+                <span>{pad(i + 1)} / {pad(n)} · {p.kind}</span>
+                <span>{p.status}</span>
+              </p>
+              <h3 className="display mt-3 text-[clamp(2rem,8.5vw,3.5rem)] font-extrabold">{p.name}</h3>
+              <p className="mt-3 text-[15px] leading-snug opacity-90">{p.oneLiner}</p>
+              <dl className="mt-5 grid grid-cols-2 gap-x-5 gap-y-3">
+                {p.stats.map(s => (
+                  <div key={s.label} className="border-t border-current/25 pt-2">
+                    <dd className="display text-lg font-bold">{s.value}</dd>
+                    <dt className="mt-0.5 text-[12px] leading-tight opacity-70">{s.label}</dt>
+                  </div>
+                ))}
+              </dl>
+              <div className="mt-5">
+                <Links p={p} compact />
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+      {/* snap steps: one screen of scroll per card */}
+      <div data-steps className="pointer-events-none -mt-[100svh]">
+        {projects.map((_, i) => (
+          <div key={i} className="h-[100svh] snap-start snap-always" />
+        ))}
+      </div>
     </div>
   );
 }

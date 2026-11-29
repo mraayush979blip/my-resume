@@ -17,7 +17,7 @@ function PostCard({ post, i }: { post: StudentPost; i: number }) {
       href={post.url}
       target="_blank"
       rel="noreferrer"
-      className="group flex w-[300px] shrink-0 flex-col rounded-2xl border border-rule bg-paper p-5 shadow-[0_10px_30px_-18px_rgb(0_0_0/0.35)] transition-[transform,border-color] duration-300 hover:-translate-y-1 hover:border-accent sm:w-[340px]"
+      className="group flex w-[300px] shrink-0 flex-col rounded-2xl border border-rule bg-paper p-5 transition-[transform,border-color] duration-300 hover:-translate-y-1 hover:border-accent sm:w-[340px]"
     >
       <div className="flex items-center gap-3">
         <span
@@ -43,7 +43,10 @@ function PostCard({ post, i }: { post: StudentPost; i: number }) {
 function Row({ posts, reverse, offset }: { posts: StudentPost[]; reverse?: boolean; offset: number }) {
   // content is doubled so the loop is seamless; the animation moves it by exactly half
   return (
-    <div className="marquee-row group/row flex overflow-hidden py-3 [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)]">
+    <div className="marquee-row relative flex overflow-hidden py-3">
+      {/* edge fades as overlays — cheaper than masking a moving layer */}
+      <span className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-paper to-transparent" />
+      <span className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-paper to-transparent" />
       <div className={`marquee-track flex gap-5 pr-5 ${reverse ? 'marquee-reverse' : ''}`}>
         {[...posts, ...posts].map((p, k) => (
           <PostCard key={k} post={p} i={offset + (k % posts.length)} />
