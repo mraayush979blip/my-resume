@@ -1,0 +1,152 @@
+import { useRef } from 'react';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useGSAP } from '@gsap/react';
+import { lenis } from './useSmoothScroll';
+
+gsap.registerPlugin(ScrollTrigger, useGSAP);
+
+/*
+ * The sign-off. As the section scrolls in, the letters fly in from scattered positions, then fill
+ * with ink one after another (outline → solid, left to right), and the full stop drops in with a
+ * bounce. Once assembled the letters float in a slow wave; hovering one makes it hop.
+ */
+
+const lines: { text: string; tone: 'ink' | 'accent'; align: string }[] = [
+  { text: 'Thank', tone: 'ink', align: 'justify-start' },
+  { text: 'you', tone: 'accent', align: 'justify-end' },
+];
+
+function Letter({ ch, tone }: { ch: string; tone: 'ink' | 'accent' }) {
+  const colour = tone === 'ink' ? 'var(--ink)' : 'var(--accent)';
+  return (
+    <span data-ch className="inline-block will-change-transform">
+      <span
+        data-float
+        className="ty-letter inline-block"
+        style={{
+          WebkitTextStroke: `clamp(1px, 0.25vw, 3px) ${colour}`,
+          backgroundImage: `linear-gradient(90deg, ${colour} 50%, transparent 50%)`,
+        }}
+      >
+        {ch}
+      </span>
+    </span>
+  );
+}
+
+export default function ThankYou() {
+  const root = useRef<HTMLElement>(null);
+
+  useGSAP(
+    () => {
+      const chars = gsap.utils.toArray<HTMLElement>('[data-ch]');
+      const floats = gsap.utils.toArray<HTMLElement>('[data-float]');
+      const mm = gsap.matchMedia();
+
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        let floating: gsap.core.Tween | null = null;
+        const startFloat = () => {
+          if (floating) return;
+          floating = gsap.to(floats, {
+            yPercent: -6,
+            duration: 1.6,
+            ease: 'sine.inOut',
+            yoyo: true,
+            repeat: -1,
+            stagger: { each: 0.12, repeat: -1, yoyo: true },
+          });
+        };
+        const stopFloat = () => {
+          floating?.kill();
+          floating = null;
+          gsap.to(floats, { yPercent: 0, duration: 0.4 });
+        };
+
+        const tl = gsap.timeline({
+          defaults: { ease: 'power3.out' },
+          scrollTrigger: {
+            trigger: root.current,
+            start: 'top 80%',
+            end: 'center 55%',
+            scrub: 0.8,
+            onLeave: startFloat,
+            onEnterBack: stopFloat,
+          },
+        });
+
+        // 1. scattered letters fly into place
+        tl.from(chars, {
+          xPercent: () => gsap.utils.random(-140, 140),
+          yPercent: () => gsap.utils.random(-220, 160),
+          rotation: () => gsap.utils.random(-70, 70),
+          scale: () => gsap.utils.random(0.25, 1.7),
+          opacity: 0,
+          duration: 1,
+          stagger: { each: 0.06, from: 'random' },
+        });
+        // 2. each letter fills with ink, left to right, one after another
+        tl.to(floats, { backgroundPositionX: '0%', duration: 0.6, ease: 'power2.inOut', stagger: 0.07 }, '-=0.35');
+        // 3. the full stop drops in and bounces
+        tl.fromTo(
+          '[data-dot]',
+          { yPercent: -900, scale: 0.4, autoAlpha: 0 },
+          { yPercent: 0, scale: 1, autoAlpha: 1, duration: 0.7, ease: 'bounce.out', immediateRender: true },
+          '-=0.45'
+        );
+        tl.from('[data-after]', { opacity: 0, y: 20, duration: 0.4 }, '-=0.2');
+
+        return () => floating?.kill();
+      });
+
+      // a little hop on hover
+      const hop = (e: Event) => {
+        const el = (e.currentTarget as HTMLElement).querySelector('[data-float]');
+        if (el) gsap.fromTo(el, { y: 0 }, { y: '-0.18em', duration: 0.22, ease: 'power2.out', yoyo: true, repeat: 1, overwrite: 'auto' });
+      };
+      chars.forEach(c => c.addEventListener('mouseenter', hop));
+      return () => chars.forEach(c => c.removeEventListener('mouseenter', hop));
+    },
+    { scope: root }
+  );
+
+  const toTop = () => {
+    if (lenis) lenis.scrollTo(0, { duration: 1.8 });
+    else window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  return (
+    <section
+      ref={root}
+      aria-label="Thank you"
+      className="relative flex min-h-[100svh] flex-col justify-center overflow-hidden px-4 py-24 sm:px-8"
+    >
+      <h2 className="display mx-auto w-full max-w-[1400px] text-[clamp(6rem,30vw,30rem)] font-extrabold !leading-[0.8] tracking-[-0.06em]">
+        {lines.map((line, li) => (
+          <span key={line.text} className={`flex ${line.align}`}>
+            {Array.from(line.text).map((ch, i) => (
+              <Letter key={`${li}-${i}`} ch={ch} tone={line.tone} />
+            ))}
+            {li === lines.length - 1 && (
+              <span
+                data-dot
+                aria-hidden
+                className="mb-[0.08em] ml-[0.04em] inline-block size-[0.17em] self-end rounded-full bg-accent"
+              />
+            )}
+          </span>
+        ))}
+      </h2>
+
+      <div data-after className="mx-auto mt-10 flex w-full max-w-[1400px] items-center justify-between gap-6">
+        <p className="label text-muted">for scrolling all the way down</p>
+        <button
+          onClick={toTop}
+          className="group inline-flex items-center gap-2 rounded-full border border-ink/80 px-5 py-2.5 text-sm font-medium transition-colors hover:bg-ink hover:text-paper"
+        >
+          Back to top <span className="transition-transform group-hover:-translate-y-0.5">↑</span>
+        </button>
+      </div>
+    </section>
+  );
+}

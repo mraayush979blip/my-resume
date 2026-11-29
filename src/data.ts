@@ -7,7 +7,8 @@ export const profile = {
   linkedin: 'https://www.linkedin.com/in/aayush-sharma-2013d',
   school: 'Acropolis Institute of Technology & Research, Indore',
   degree: 'B.Tech CS & Cyber Security · Class of 2029',
-  now: 'Full Stack Dev Intern at Apex Stride 24',
+  now: 'Building Mahaurja Plant OS',
+  nowDetail: 'the B2B SaaS ERP that runs India’s third-largest biomass plant. Previously Full Stack Dev Intern at Apex Stride 24 (completed); LevelOne on the side.',
 };
 
 export type Stat = { value: string; label: string };
@@ -48,7 +49,7 @@ export const projects: Project[] = [
     short: 'Plant OS',
     kind: 'Industrial SaaS · ERP',
     year: '2026',
-    status: 'Delivered',
+    status: 'In production',
     tone: '#22303a',
     ink: '#e8eef2',
     image: 'img/mahaurja_erp_husk.webp',

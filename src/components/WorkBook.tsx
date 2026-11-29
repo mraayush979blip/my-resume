@@ -1,8 +1,8 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import type { Observer } from 'gsap/Observer';
 import { useGSAP } from '@gsap/react';
+import { PageFlip } from 'page-flip/dist/js/page-flip.module.js';
 import { Arrow } from './Icons';
 import { lenis } from './useSmoothScroll';
 import { asset, projects, type Project } from '../data';
@@ -146,6 +146,7 @@ function IndexPage({ onJump }: { onJump: (k: number) => void }) {
         {projects.map((p, k) => (
           <li key={p.slug}>
             <button
+              data-jump={k}
               onClick={() => onJump(k)}
               className="group flex w-full items-baseline gap-3 text-left text-[clamp(0.95rem,1.25vw,1.2rem)]"
             >
@@ -200,77 +201,8 @@ function BackCover({ card = false }: { card?: boolean }) {
   );
 }
 
-/* ---------- page curl ---------- */
-
-/** strips a turning page is cut into; each bends a little more, so together they make a curve */
-const STRIPS = 10;
-/** how far (degrees) the free edge runs ahead of the spine at mid-turn */
-const MAX_CURL = 55;
-
-/**
- * One vertical strip of a turning page, nested inside the previous strip so rotations add up.
- * Each strip shows its own slice of the front and (mirrored) back page.
- */
-function Strip({ j, front, back }: { j: number; front: ReactNode; back: ReactNode }) {
-  const slice = (offset: number, content: ReactNode) => (
-    <div className="absolute inset-y-0" style={{ left: `${-offset * 100}%`, width: `${STRIPS * 100}%` }}>
-      {content}
-    </div>
-  );
-  const first = j === 0;
-  const last = j === STRIPS - 1;
-  return (
-    <div
-      data-strip
-      className="absolute top-0 h-full [transform-style:preserve-3d]"
-      style={{
-        left: first ? 0 : 'calc(100% - 1px)', // a hair of overlap hides seams between strips
-        width: first ? `${100 / STRIPS}%` : 'calc(100% + 1px)',
-        transformOrigin: first ? `-${GUTTER}px 50%` : '0 50%',
-      }}
-    >
-      <div className={`absolute inset-0 overflow-hidden [backface-visibility:hidden] ${first ? 'rounded-l-[6px]' : ''} ${last ? 'rounded-r-[6px]' : ''}`}>
-        {slice(j, front)}
-        <span className="pointer-events-none absolute inset-0 bg-black" style={{ opacity: 'var(--shade, 0)' }} />
-      </div>
-      <div className={`absolute inset-0 overflow-hidden [backface-visibility:hidden] [transform:rotateY(180deg)] ${first ? 'rounded-r-[6px]' : ''} ${last ? 'rounded-l-[6px]' : ''}`}>
-        {slice(STRIPS - 1 - j, back)}
-        <span className="pointer-events-none absolute inset-0 bg-black" style={{ opacity: 'var(--shade, 0)' }} />
-      </div>
-      {!last && <Strip j={j + 1} front={front} back={back} />}
-    </div>
-  );
-}
-
-/** Bend every strip of the curling page for a leaf rotated `rot` degrees (0 → -180). */
-function bendStrips(root: HTMLElement, rot: number) {
-  const strips = root.querySelectorAll<HTMLElement>('[data-strip]');
-  const p = Math.min(1, Math.max(0, -rot / 180));
-  const c = MAX_CURL * Math.sin(Math.PI * p); // flat at the start and end of the turn, most bent half-way
-  const step = -c / (STRIPS - 1);
-  let angle = rot + c * 0.5; // the page's middle stays on the flip angle; the edge leads
-  strips.forEach((el, j) => {
-    const own = j === 0 ? angle : step;
-    if (j > 0) angle += step;
-    el.style.transform = `rotateY(${own.toFixed(2)}deg)`;
-    // darker where the paper turns away from the lamp
-    const shade = 0.5 * Math.abs(Math.sin((angle * Math.PI) / 180));
-    el.style.setProperty('--shade', shade.toFixed(3));
-  });
-}
-
-/*
- * Leaves sit on the right half and rotate around the spine.
- * Leaf 0:   front = cover,      back = text of project 0
- * Leaf k>0: front = image(k-1), back = text of project k
- * Under the last leaf on the right: image of the last project.
- * After k+1 flips the open spread is (text k | image k).
- */
-const FLIP = 1;
-const GAP = 0.35;
 /** half the gap between the two pages, where the spiral sits */
 const GUTTER = 14;
-const PAGE_W = `calc(50% - ${GUTTER}px)`;
 const RINGS = 19;
 
 /** Wire coil over the gap: punched holes on both pages joined by a metal loop. */
@@ -349,139 +281,136 @@ function FrontCover() {
 }
 
 /*
- * Leaves sit on the right half and rotate around the spine.
- * Leaf 0:     front = collage cover, back = contents
- * Leaf 1:     front = "Selected work", back = text of project 0
- * Leaf k+1:   front = image(k-1),     back = text of project k
- * Last leaf: front = image of the last project, back = back cover — turning it closes the book.
- * While a cover is shut the whole book is shifted by half a page so the closed book sits centred.
+ * Desktop book, turned by StPageFlip (page-flip, ~10 KB): real paper bending, soft shadows,
+ * hard covers, and the page corner can also be dragged with the mouse.
+ *
+ * Pages: [front cover] [contents | selected work] [text 1 | photo 1] … [text n | photo n] [back cover]
+ * While a cover is shut the book is shifted by half a page so the closed book sits centred.
+ *
+ * One gesture, one page: the book pins at the top of the screen and holds the page scroll; each
+ * wheel notch / trackpad swipe / arrow key turns exactly one page. Past either cover the page scrolls on.
  */
 export function WorkBook() {
   const pin = useRef<HTMLDivElement>(null);
+  const bookEl = useRef<HTMLDivElement>(null);
+  const srcEl = useRef<HTMLDivElement>(null);
+  const spiralSrcEl = useRef<HTMLDivElement>(null);
   const label = useRef<HTMLSpanElement>(null);
   const bar = useRef<HTMLSpanElement>(null);
-  const stRef = useRef<ScrollTrigger | null>(null);
-  const tlRef = useRef<gsap.core.Timeline | null>(null);
-  const intentRef = useRef<Observer | null>(null);
-  const goRef = useRef<(state: number) => void>(() => {});
-  const L = n + 2; // leaves, including the back cover
-  // the paper page currently mid-turn is drawn as a bending strip version; covers stay stiff
-  const [curling, setCurling] = useState<number | null>(null);
-  const syncRef = useRef<() => void>(() => {});
-  // bend the freshly mounted curl page before it is painted
-  useLayoutEffect(() => syncRef.current(), [curling]);
+  const flipRef = useRef<PageFlip | null>(null);
 
   useGSAP(
     () => {
-      const leaves = gsap.utils.toArray<HTMLElement>('[data-leaf]');
-      const shades = leaves.map(l => l.querySelectorAll<HTMLElement>('[data-shade]'));
-      const lastShade: string[] = [];
-      const setZ = () => {
-        let opened = 0;
-        // only the pages you can actually see are rendered: the top page on each side and any page mid-turn
-        const rots = leaves.map(l => Number(gsap.getProperty(l, 'rotationY')));
-        let lastDone = -1;
-        rots.forEach((r, k) => {
-          if (r <= -179.5) lastDone = k;
-        });
-        let firstIdle = L;
-        for (let k = L - 1; k >= 0; k--) if (rots[k] >= -0.5) firstIdle = k;
-        // which paper page is mid-turn (not the stiff covers: first and last leaf)
-        let turning: number | null = null;
-        rots.forEach((r, k) => {
-          if (k > 0 && k < L - 1 && r < -0.5 && r > -179.5) turning = k;
-        });
-        setCurling(prev => (prev === turning ? prev : turning));
-        const curlEl = pin.current?.querySelector<HTMLElement>('[data-curl]');
-        const curlK = curlEl ? Number(curlEl.dataset.curl) : -1;
-        if (curlEl && curlK >= 0) {
-          const r = rots[curlK];
-          bendStrips(curlEl, r);
-          curlEl.style.zIndex = String(r < -90 ? curlK + 1 : L + 2 - curlK);
-        }
-        leaves.forEach((leaf, k) => {
-          const v = k >= lastDone && k <= firstIdle && k !== curlK ? 'visible' : 'hidden';
-          if (leaf.style.visibility !== v) leaf.style.visibility = v;
-        });
-        leaves.forEach((leaf, k) => {
-          const rot = Number(gsap.getProperty(leaf, 'rotationY'));
-          if (rot <= -179) opened = k + 1;
-          const z = String(rot < -90 ? k + 1 : L + 2 - k);
-          if (leaf.style.zIndex !== z) leaf.style.zIndex = z;
-          const curl = (Math.round(Math.sin((Math.abs(rot) * Math.PI) / 180) * 45) / 100).toString();
-          if (lastShade[k] !== curl) {
-            lastShade[k] = curl;
-            shades[k].forEach(s => (s.style.opacity = curl));
-          }
-        });
-        if (label.current)
-          label.current.textContent =
-            opened === 0
-              ? 'Cover'
-              : opened === 1
-                ? 'Contents'
-                : opened >= L
-                  ? 'The end'
-                  : `${pad(opened - 1)} / ${pad(n)} · ${projects[opened - 2].name}`;
+      const root = pin.current;
+      const el = bookEl.current;
+      const src = srcEl.current;
+      if (!root || !el || !src) return;
+
+      // StPageFlip takes ownership of (and on destroy removes) its pages, so it gets its own host
+      // with copies of the React-rendered pages instead of React's DOM
+      const host = document.createElement('div');
+      el.appendChild(host);
+      const pages = Array.from(src.children).map(node => node.cloneNode(true) as HTMLElement);
+      pages.forEach(pg => host.appendChild(pg));
+      // copies have no React handlers: contents entries jump via a delegated listener
+      const onHostClick = (e: MouseEvent) => {
+        const t = (e.target as HTMLElement).closest<HTMLElement>('[data-jump]');
+        if (t) flipRef.current?.flip(3 + 2 * Number(t.dataset.jump));
       };
+      host.addEventListener('click', onHostClick);
 
-      syncRef.current = setZ;
-      const tl = gsap.timeline({ defaults: { ease: 'power2.inOut' }, onUpdate: setZ });
-      tl.fromTo('[data-book]', { xPercent: -25 }, { xPercent: 0, duration: FLIP }, 0);
-      tl.fromTo('[data-left]', { autoAlpha: 0 }, { autoAlpha: 1, duration: FLIP * 0.4 }, FLIP * 0.5);
-      tl.fromTo('[data-lhole]', { opacity: 0 }, { opacity: 0.85, duration: FLIP * 0.4 }, FLIP * 0.5);
-      leaves.forEach((leaf, k) => {
-        tl.to(leaf, { rotationY: -180, duration: FLIP }, k * (FLIP + GAP));
+      const pageW = 620;
+      const pageH = Math.round(pageW / 0.8);
+      const pf = new PageFlip(host, {
+        width: pageW,
+        height: pageH,
+        size: 'stretch',
+        minWidth: 280,
+        maxWidth: 620,
+        minHeight: 350,
+        maxHeight: 775,
+        showCover: true,
+        usePortrait: false,
+        drawShadow: true,
+        maxShadowOpacity: 0.55,
+        flippingTime: 950,
+        mobileScrollSupport: false,
+        useMouseEvents: true,
+        showPageCorners: true,
+        disableFlipByClick: true, // clicks go to links; drag a corner to turn by hand
+        clickEventForward: true,
+        startZIndex: 1,
       });
-      // closing: the back cover comes over, the book slides back to the centre
-      const close = (L - 1) * (FLIP + GAP);
-      tl.to('[data-book]', { xPercent: 25, duration: FLIP }, close);
-      tl.to('[data-right]', { autoAlpha: 0, duration: FLIP * 0.4 }, close + FLIP * 0.5);
-      tl.to('[data-rhole]', { opacity: 0, duration: FLIP * 0.4 }, close + FLIP * 0.5);
-      tl.pause();
-      tlRef.current = tl;
+      pf.loadFromHTML(pages);
+      flipRef.current = pf;
 
-      /*
-       * One gesture, one page. The book pins at the top of the screen; while pinned the page scroll
-       * is held and each wheel/trackpad/touch gesture (or arrow key) plays the timeline to the next
-       * resting state. Past the closed back cover (or before the front cover) the page scrolls on.
-       */
-      // resting states: 0 = closed front cover, s = s leaves turned, L = closed back cover
-      const at = (st: number) => (st <= 0 ? 0 : (st - 1) * (FLIP + GAP) + FLIP);
-      let state = 0;
-      let busy = false;
-      let lastEvent = 0;
-
-      const playTo = (target: number, duration = 0.95) => {
-        busy = true;
-        state = target;
-        tl.tweenTo(at(target), {
-          duration,
-          ease: 'power2.inOut',
-          onUpdate: () => {
-            if (bar.current) bar.current.style.transform = `scaleX(${tl.time() / at(L)})`;
-          },
-          onComplete: () => {
-            busy = false;
-          },
+      // the spiral lives inside the flipbook's own stacking: above resting pages (z 2) and the
+      // page being uncovered (z 4), but under the page that is turning (z 6) — so a turning page
+      // sweeps over the rings instead of sliding underneath them
+      const spiralSrc = spiralSrcEl.current?.firstElementChild;
+      const block = host.querySelector<HTMLElement>('.stf__block');
+      if (spiralSrc && block) {
+        const spiral = spiralSrc.cloneNode(true) as HTMLElement;
+        spiral.querySelectorAll('[id]').forEach(node => {
+          const id = node.id;
+          node.id = `${id}-live`;
+          spiral.querySelectorAll(`[stroke="url(#${id})"]`).forEach(u => u.setAttribute('stroke', `url(#${id}-live)`));
         });
+        spiral.style.zIndex = '5';
+        block.appendChild(spiral);
+      }
+      const count = pf.getPageCount();
+
+      // label, progress and the closed/open position for a given page index
+      const show = (idx: number) => {
+        const closed = idx <= 0 ? 'front' : idx >= count - 1 ? 'back' : 'open';
+        root.dataset.closed = closed;
+        if (label.current) {
+          label.current.textContent =
+            closed === 'front'
+              ? 'Cover'
+              : closed === 'back'
+                ? 'The end'
+                : idx < 3
+                  ? 'Contents'
+                  : `${pad((idx - 3) / 2 + 1)} / ${pad(n)} · ${projects[(idx - 3) / 2]?.name ?? ''}`;
+        }
+        if (bar.current) bar.current.style.transform = `scaleX(${idx / (count - 1)})`;
+      };
+      show(0);
+
+      let busy = false;
+      pf.on('flip', e => show(e.data));
+      pf.on('changeState', e => {
+        busy = e.data !== 'read';
+      });
+
+      // where a turn will land, so the book can start sliding with the page
+      const landing = (dir: 1 | -1) => {
+        const idx = pf.getCurrentPageIndex();
+        if (dir > 0) return idx === 0 ? 1 : Math.min(count - 1, idx + 2);
+        return idx >= count - 1 ? count - 3 : Math.max(0, idx - 2);
       };
 
       const step = (dir: 1 | -1) => {
         if (busy) return;
-        const target = state + dir;
-        if (target < 0 || target > L) {
-          intent.disable(); // hand scrolling back to the page
+        const idx = pf.getCurrentPageIndex();
+        if ((dir < 0 && idx <= 0) || (dir > 0 && idx >= count - 1)) {
+          intent.disable(); // past a cover: hand scrolling back to the page
           return;
         }
-        playTo(target);
+        busy = true;
+        show(landing(dir));
+        if (dir > 0) pf.flipNext();
+        else pf.flipPrev();
       };
 
       // a new gesture starts when the input stream has been quiet for a moment, so a trackpad's
-      // momentum tail or a fast wheel spin still counts as a single page
+      // momentum tail or a fast wheel spin still counts as one page
+      let lastEvent = 0;
       const newGesture = () => {
         const now = performance.now();
-        const fresh = now - lastEvent > 180;
+        const fresh = now - lastEvent > 220;
         lastEvent = now;
         return fresh;
       };
@@ -519,112 +448,94 @@ export function WorkBook() {
         },
       });
       intent.disable();
-      intentRef.current = intent;
-      goRef.current = (target: number) => {
-        if (busy || target === state) return;
-        playTo(target, Math.min(2.4, 0.45 + 0.25 * Math.abs(target - state)));
-      };
 
-      stRef.current = ScrollTrigger.create({
-        trigger: pin.current,
+      let passingUntil = 0; // set when an in-page link is clicked, see releaseOnAnchor
+      ScrollTrigger.create({
+        trigger: root,
         start: 'top top',
         end: '+=200',
         pin: true,
         onEnter: self => {
-          if (intent.isEnabled) return;
+          if (intent.isEnabled || performance.now() < passingUntil) return;
           self.scroll(self.start + 1);
           intent.enable();
         },
         onEnterBack: self => {
-          if (intent.isEnabled) return;
+          if (intent.isEnabled || performance.now() < passingUntil) return;
           self.scroll(self.end - 1);
           intent.enable();
         },
       });
 
-      // in-page links (nav, "Start a project") must release the hold before they scroll
+      // in-page links (nav, "Start a project") release the hold, and the book lets the
+      // smooth scroll to that section pass straight through instead of catching it
       const releaseOnAnchor = (e: MouseEvent) => {
-        if ((e.target as HTMLElement).closest?.('a[href^="#"]')) intent.disable();
+        if (!(e.target as HTMLElement).closest?.('a[href^="#"]')) return;
+        intent.disable();
+        passingUntil = performance.now() + 2200;
       };
       document.addEventListener('click', releaseOnAnchor, true);
-      setZ();
 
       return () => {
         document.removeEventListener('click', releaseOnAnchor, true);
         intent.kill();
+        host.removeEventListener('click', onHostClick);
+        try {
+          pf.destroy(); // removes the host and its copied pages
+        } catch {
+          host.remove();
+        }
+        flipRef.current = null;
       };
     },
     { scope: pin }
   );
 
   // contents page: turn straight to a project's spread
-  const jump = (k: number) => goRef.current(k + 2);
+  const jump = (k: number) => flipRef.current?.flip(3 + 2 * k);
 
-  const frontOf = (k: number) =>
-    k === 0 ? <FrontCover /> : k === 1 ? <CoverPage /> : <ImagePage p={projects[k - 2]} i={k - 2} />;
-  const backOf = (k: number) =>
-    k === 0 ? <IndexPage onJump={jump} /> : k === L - 1 ? <BackCover /> : <TextPage p={projects[k - 1]} i={k - 1} />;
+  // side: which half of a spread the page sits on, for the paper-curve shading at the spine
+  const page = (content: ReactNode, key: string, side: 'left' | 'right' | 'cover' = 'cover') => (
+    <div key={key} className="book-page" data-density={side === 'cover' ? 'hard' : 'soft'}>
+      <div className={`relative size-full overflow-hidden ${side === 'cover' ? '' : `pg-${side}`}`}>{content}</div>
+    </div>
+  );
 
   return (
-    <div ref={pin} className="relative flex h-[100svh] flex-col items-center justify-center gap-6 overflow-hidden px-6 pt-14">
+    <div ref={pin} data-closed="front" className="book-stage relative flex h-[100svh] flex-col items-center justify-center gap-6 overflow-hidden px-6 pt-14">
       {/* the book lies on a wooden desk under a warm lamp */}
       <div aria-hidden className="pointer-events-none absolute inset-0">
-        <img src={asset('img/desk_wood.webp')} alt="" decoding="async" className="size-full object-cover" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_55%_at_50%_42%,rgb(255_214_160/0.28),transparent_70%)]" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,rgb(20_10_4/0.55)_100%)] dark:bg-[radial-gradient(ellipse_at_center,rgb(0_0_0/0.15)_30%,rgb(0_0_0/0.75)_100%)]" />
+        <img src={asset('img/desk_wood_light.webp')} alt="" decoding="async" className="size-full object-cover dark:hidden" />
+        <img src={asset('img/desk_wood_dark.webp')} alt="" decoding="async" className="hidden size-full object-cover dark:block" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_55%_at_50%_42%,rgb(255_236_205/0.3),transparent_70%)] dark:bg-[radial-gradient(ellipse_60%_55%_at_50%_42%,rgb(255_214_160/0.08),transparent_70%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgb(40_30_20/0.35)_100%)] dark:bg-[radial-gradient(ellipse_at_center,transparent_35%,rgb(0_0_0/0.6)_100%)]" />
       </div>
-      <div
-        data-book
-        className="relative"
-        style={{ width: 'min(1240px, 94vw, calc((100svh - 9rem) * 1.6))', aspectRatio: '1.6', perspective: '2800px' }}
-      >
-        {/* book block shadow + page edges: right half always, left half once it opens */}
-        <div data-right className="absolute inset-y-0 right-0 w-1/2">
-          <div className="absolute inset-y-0 right-0 w-[calc(100%-14px)] rounded-[6px] shadow-[0_35px_60px_-15px_rgb(0_0_0/0.7),0_8px_18px_-6px_rgb(0_0_0/0.5)]" />
-          <div className="absolute -bottom-[6px] right-[1.2%] h-3 w-[calc(100%-14px)] rounded-b-md bg-[repeating-linear-gradient(0deg,#e8e2d4_0_1px,#f6f2e9_1px_3px)] shadow-sm" />
+
+      <div className="book-shift relative" style={{ width: 'min(1240px, 94vw, calc((100svh - 9rem) * 1.6))' }}>
+        {/* what the book rests on: its shadow on the desk and the edges of the pages below */}
+        <div aria-hidden className="book-bed">
+          <span className="book-bed-left" />
+          <span className="book-bed-right" />
         </div>
-        <div data-left className="invisible absolute inset-y-0 left-0 w-1/2">
-          <div className="absolute inset-y-0 left-0 w-[calc(100%-14px)] rounded-[6px] shadow-[0_35px_60px_-15px_rgb(0_0_0/0.7),0_8px_18px_-6px_rgb(0_0_0/0.5)]" />
-          <div className="absolute -bottom-[6px] left-[1.2%] h-3 w-[calc(100%-14px)] rounded-b-md bg-[repeating-linear-gradient(0deg,#e8e2d4_0_1px,#f6f2e9_1px_3px)] shadow-sm" />
+        <div ref={bookEl} className="book-flip" />
+        {/* React renders the pages here; StPageFlip works on copies (see above) */}
+        <div ref={srcEl} hidden>
+          {page(<FrontCover />, 'front')}
+          {page(<IndexPage onJump={jump} />, 'contents', 'left')}
+          {page(<CoverPage />, 'selected', 'right')}
+          {projects.flatMap((p, i) => [page(<TextPage p={p} i={i} />, `t-${p.slug}`, 'left'), page(<ImagePage p={p} i={i} />, `i-${p.slug}`, 'right')])}
+          {page(<BackCover />, 'back')}
         </div>
-
-        {curling !== null && (
-          <div
-            key={`curl-${curling}`}
-            data-curl={curling}
-            aria-hidden
-            className="pointer-events-none absolute inset-y-0 right-0 [transform-style:preserve-3d]"
-            style={{ width: PAGE_W }}
-          >
-            <Strip j={0} front={frontOf(curling)} back={backOf(curling)} />
-          </div>
-        )}
-
-        {Array.from({ length: L }, (_, k) => (
-          <div
-            key={k}
-            data-leaf
-            className="absolute inset-y-0 right-0 [transform-style:preserve-3d]"
-            style={{ width: PAGE_W, transformOrigin: `-${GUTTER}px 50%`, zIndex: L + 2 - k }}
-          >
-            <div className="absolute inset-0 overflow-hidden rounded-[6px] [backface-visibility:hidden]">
-              {frontOf(k)}
-              <span data-shade className="pointer-events-none absolute inset-0 bg-gradient-to-l from-black/60 via-black/20 to-transparent opacity-0" />
-            </div>
-            <div className="absolute inset-0 overflow-hidden rounded-[6px] [backface-visibility:hidden] [transform:rotateY(180deg)]">
-              {backOf(k)}
-              <span data-shade className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/60 via-black/20 to-transparent opacity-0" />
-            </div>
-          </div>
-        ))}
-
-        <SpiralBinding />
+        {/* copied into the flipbook on init (see above) */}
+        <div ref={spiralSrcEl} hidden>
+          <SpiralBinding />
+        </div>
       </div>
 
       <div className="relative z-10 flex w-[min(1240px,94vw)] items-center gap-4 font-mono text-xs uppercase tracking-wider text-[#f6eee2] [text-shadow:0_1px_2px_rgb(0_0_0/0.6)]">
         <span ref={label} className="w-80 truncate">Cover</span>
         <span className="relative h-px flex-1 overflow-hidden bg-white/25">
-          <span ref={bar} className="absolute inset-0 origin-left scale-x-0 bg-accent" />
+          <span ref={bar} className="absolute inset-0 origin-left scale-x-0 bg-accent transition-transform duration-700" />
         </span>
         <span>Scroll to turn a page · {pad(n)} projects</span>
       </div>

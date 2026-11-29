@@ -1,19 +1,45 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import ThemeToggle from './ThemeToggle';
-import Clock from './Clock';
 
 type Item = { label: string; href: string };
 
-export default function Nav({ items, home = '#top' }: { items: Item[]; home?: string }) {
-  const [hidden, setHidden] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-  const [open, setOpen] = useState(false);
+const spring = { type: 'spring', stiffness: 420, damping: 34 } as const;
 
+/** which in-page section is in the middle of the screen */
+function useActiveSection(items: Item[]) {
+  const [active, setActive] = useState<string | null>(null);
+  useEffect(() => {
+    const ids = items.map(i => i.href).filter(h => h.startsWith('#'));
+    const els = ids.map(h => document.querySelector(h)).filter(Boolean) as Element[];
+    if (!els.length) return;
+    const io = new IntersectionObserver(
+      entries => {
+        entries.forEach(e => {
+          if (e.isIntersecting) setActive(`#${e.target.id}`);
+        });
+      },
+      { rootMargin: '-45% 0px -50% 0px' }
+    );
+    els.forEach(el => io.observe(el));
+    return () => io.disconnect();
+  }, [items]);
+  return active;
+}
+
+export default function Nav({ items: sectionItems, home = '#top' }: { items: Item[]; home?: string }) {
+  const [hidden, setHidden] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [hover, setHover] = useState<string | null>(null);
+  const items = useMemo(() => [{ label: 'Home', href: home }, ...sectionItems], [home, sectionItems]);
+  const active = useActiveSection(items);
+  const pill = hover ?? active;
+
+  // hide while scrolling down, come back on the way up
   useEffect(() => {
     let last = window.scrollY;
     const onScroll = () => {
       const y = window.scrollY;
-      setScrolled(y > 40);
       setHidden(h => (y > 300 && y > last + 4 ? true : y < last - 4 ? false : h));
       last = y;
     };
@@ -22,57 +48,74 @@ export default function Nav({ items, home = '#top' }: { items: Item[]; home?: st
   }, []);
 
   return (
-    <header
-      className={`fixed inset-x-0 top-0 z-50 transition-transform duration-500 ${hidden && !open ? '-translate-y-full' : ''}`}
+    <>
+    {/* theme switch floats in the top-right corner, independent of the hiding header */}
+    <ThemeToggle />
+    <motion.header
+      initial={{ y: -90, opacity: 0 }}
+      animate={{ y: hidden && !open ? -90 : 0, opacity: 1 }}
+      transition={{ ...spring, opacity: { duration: 0.4 } }}
+      className="pointer-events-none fixed inset-x-0 top-3 z-50 px-3 sm:top-4 sm:px-6"
     >
-      <div
-        className={`mx-auto flex max-w-[1400px] items-center justify-between gap-4 px-4 py-3 transition-colors duration-300 sm:px-8 ${
-          scrolled ? 'bg-paper/95 shadow-[0_1px_0_var(--rule)]' : ''
-        }`}
-      >
-        <a href={home} className="group flex items-center gap-2" aria-label="Aayush Sharma — home">
-          <span className="display grid size-9 place-items-center rounded-full bg-ink text-[15px] text-paper transition-transform duration-500 group-hover:rotate-[360deg]">
-            as
-          </span>
-          <span className="hidden text-sm font-medium sm:inline">Aayush Sharma</span>
-        </a>
+      <div className="mx-auto flex max-w-[1400px] items-center justify-start md:justify-center">
+        <button
+          className="pointer-events-auto rounded-full border border-rule bg-paper/95 px-4 py-2 text-sm font-medium shadow-[0_8px_30px_-12px_rgb(0_0_0/0.35)] md:hidden"
+          onClick={() => setOpen(o => !o)}
+          aria-expanded={open}
+        >
+          {open ? 'Close' : 'Menu'}
+        </button>
 
-        <nav className="hidden items-center gap-7 md:flex" aria-label="Primary">
-          {items.map((it, i) => (
-            <a key={it.href} href={it.href} className="label link-u text-ink-2 hover:text-ink">
-              <span className="text-accent">0{i + 1}</span> {it.label}
-            </a>
-          ))}
+        <nav
+          aria-label="Primary"
+          onMouseLeave={() => setHover(null)}
+          className="pointer-events-auto hidden items-center gap-1 rounded-full border border-rule bg-paper/95 p-1 shadow-[0_8px_30px_-12px_rgb(0_0_0/0.35)] md:flex"
+        >
+          {items.map(it => {
+            const on = pill === it.href;
+            return (
+              <a
+                key={it.href}
+                href={it.href}
+                onMouseEnter={() => setHover(it.href)}
+                className={`relative rounded-full px-4 py-2 text-sm font-medium transition-colors duration-200 ${on ? 'text-paper' : 'text-ink-2 hover:text-ink'}`}
+              >
+                {on && <motion.span layoutId="nav-pill" transition={spring} className="absolute inset-0 rounded-full bg-ink" />}
+                <span className="relative">{it.label}</span>
+              </a>
+            );
+          })}
         </nav>
 
-        <div className="flex items-center gap-3">
-          <Clock className="label hidden text-muted lg:inline" />
-          <ThemeToggle />
-          <button
-            className="label rounded-full border border-rule px-3 py-1.5 md:hidden"
-            onClick={() => setOpen(o => !o)}
-            aria-expanded={open}
-          >
-            {open ? 'Close' : 'Menu'}
-          </button>
-        </div>
       </div>
 
-      {open && (
-        <nav className="border-y border-rule bg-paper px-4 pb-6 pt-2 md:hidden" aria-label="Mobile">
-          {items.map((it, i) => (
-            <a
-              key={it.href}
-              href={it.href}
-              onClick={() => setOpen(false)}
-              className="display flex items-baseline gap-3 border-b border-rule py-3 text-4xl"
-            >
-              <span className="label text-accent">0{i + 1}</span>
-              {it.label}
-            </a>
-          ))}
-        </nav>
-      )}
-    </header>
+      <AnimatePresence>
+        {open && (
+          <motion.nav
+            aria-label="Mobile"
+            initial={{ opacity: 0, y: -12, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -12, scale: 0.98 }}
+            transition={{ duration: 0.25 }}
+            className="pointer-events-auto mx-auto mt-3 max-w-[1400px] overflow-hidden rounded-3xl border border-rule bg-paper p-3 shadow-[0_20px_50px_-20px_rgb(0_0_0/0.5)] md:hidden"
+          >
+            {items.map((it, i) => (
+              <motion.a
+                key={it.href}
+                href={it.href}
+                onClick={() => setOpen(false)}
+                initial={{ opacity: 0, x: -16 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.05 + i * 0.05 }}
+                className={`display block rounded-2xl px-4 py-3 text-4xl ${active === it.href ? 'bg-ink text-paper' : ''}`}
+              >
+                {it.label}
+              </motion.a>
+            ))}
+          </motion.nav>
+        )}
+      </AnimatePresence>
+    </motion.header>
+    </>
   );
 }

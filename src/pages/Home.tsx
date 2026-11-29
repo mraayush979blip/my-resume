@@ -16,6 +16,7 @@ import { Arrow, GitHubIcon, LinkedInIcon } from '../components/Icons';
 import { useSmoothScroll } from '../components/useSmoothScroll';
 import { WorkBook, WorkList } from '../components/WorkBook';
 import StudentWall from '../components/StudentWall';
+import ThankYou from '../components/ThankYou';
 import { asset, profile, projects } from '../data';
 
 
@@ -218,7 +219,7 @@ function About() {
         <div className="mt-20 grid gap-10 sm:grid-cols-2">
           {[
             { k: 'Studying', v: profile.degree, d: profile.school },
-            { k: 'Right now', v: profile.now, d: 'and running LevelOne on the side.' },
+            { k: 'Right now', v: profile.now, d: profile.nowDetail },
           ].map((f, i) => (
             <Reveal key={f.k} delay={i * 0.1}>
               <p className="label mb-3 text-accent">{f.k}</p>
@@ -393,6 +394,7 @@ export default function Home() {
           <Work />
           <Students />
           <Contact />
+          <ThankYou />
         </main>
         <Footer />
       </div>

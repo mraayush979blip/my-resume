@@ -167,3 +167,145 @@ body {
   .marquee-row { overflow-x: auto; }
   .marquee-track { animation: none; }
 }
+
+/* theme switch: the new theme is revealed by a rippling circle (see ThemeToggle) instead of a cross-fade */
+html.theme-wave::view-transition-old(root),
+html.theme-wave::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.theme-wave::view-transition-old(root) {
+  z-index: 1;
+}
+html.theme-wave::view-transition-new(root) {
+  z-index: 2;
+}
+/* colours must snap to the new theme so the snapshot inside the wave is final */
+html.theme-wave,
+html.theme-wave * {
+  transition: none !important;
+}
+
+/* desktop book (StPageFlip): a shut book slides to the centre; holes only show on pages that are there */
+.book-shift {
+  transition: transform 0.95s cubic-bezier(0.45, 0, 0.2, 1);
+}
+.book-stage[data-closed='front'] .book-shift {
+  transform: translateX(-25%);
+}
+.book-stage[data-closed='back'] .book-shift {
+  transform: translateX(25%);
+}
+.book-stage [data-lhole],
+.book-stage [data-rhole] {
+  transition: opacity 0.4s ease;
+}
+.book-stage[data-closed='front'] [data-lhole],
+.book-stage[data-closed='back'] [data-rhole] {
+  opacity: 0;
+}
+
+/* "Thank you": outlined letters that fill with colour (background slides in behind the text) */
+.ty-letter {
+  color: transparent;
+  background-size: 200% 100%;
+  background-position: 100% 0;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  /* extra room so the fill also covers the stroke edges and descenders (the "y"), without shifting layout */
+  padding: 0.02em 0.06em 0.24em;
+  margin: -0.02em -0.06em -0.24em;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ty-letter {
+    background-position: 0 0;
+  }
+}
+
+/* ---- book on the desk: shadow, page block thickness, paper curve at the spine ---- */
+.book-bed {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.book-bed > span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  transition: opacity 0.5s ease;
+  /* stacked pages peeking out below/outside, then a soft contact shadow and a wide cast shadow */
+  box-shadow:
+    0 1px 0 #ddd4c3,
+    0 3px 0 #efe9dd,
+    0 4px 0 #d7cdbb,
+    0 6px 0 #ece5d8,
+    0 7px 0 #cfc4b0,
+    0 9px 2px rgb(0 0 0 / 0.25),
+    0 24px 40px -6px rgb(0 0 0 / 0.55),
+    0 60px 90px -20px rgb(0 0 0 / 0.45);
+  border-radius: 4px;
+}
+.book-bed-left {
+  left: 0;
+  border-bottom-left-radius: 6px !important;
+  box-shadow:
+    -1px 1px 0 #ddd4c3,
+    -3px 3px 0 #efe9dd,
+    -4px 4px 0 #d7cdbb,
+    -6px 6px 0 #ece5d8,
+    -7px 7px 0 #cfc4b0,
+    -6px 10px 3px rgb(0 0 0 / 0.25),
+    -10px 26px 40px -6px rgb(0 0 0 / 0.55),
+    -20px 60px 90px -20px rgb(0 0 0 / 0.45) !important;
+}
+.book-bed-right {
+  right: 0;
+  border-bottom-right-radius: 6px !important;
+  box-shadow:
+    1px 1px 0 #ddd4c3,
+    3px 3px 0 #efe9dd,
+    4px 4px 0 #d7cdbb,
+    6px 6px 0 #ece5d8,
+    7px 7px 0 #cfc4b0,
+    6px 10px 3px rgb(0 0 0 / 0.25),
+    10px 26px 40px -6px rgb(0 0 0 / 0.55),
+    20px 60px 90px -20px rgb(0 0 0 / 0.45) !important;
+}
+.book-stage[data-closed='front'] .book-bed-left,
+.book-stage[data-closed='back'] .book-bed-right {
+  opacity: 0;
+}
+
+/* paper bends down into the spine: darker towards the binding, a faint highlight where it rises */
+.pg-left::after,
+.pg-right::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+.pg-left::after {
+  background: linear-gradient(
+    to left,
+    rgb(0 0 0 / 0.38) 0%,
+    rgb(0 0 0 / 0.14) 4%,
+    rgb(255 255 255 / 0.07) 9%,
+    transparent 18%,
+    transparent 92%,
+    rgb(0 0 0 / 0.08) 100%
+  );
+}
+.pg-right::after {
+  background: linear-gradient(
+    to right,
+    rgb(0 0 0 / 0.38) 0%,
+    rgb(0 0 0 / 0.14) 4%,
+    rgb(255 255 255 / 0.07) 9%,
+    transparent 18%,
+    transparent 92%,
+    rgb(0 0 0 / 0.08) 100%
+  );
+}
