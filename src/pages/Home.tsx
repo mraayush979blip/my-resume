@@ -103,18 +103,7 @@ function Hero() {
   return (
     <section ref={ref} id="top" className="relative flex min-h-[100svh] flex-col px-4 pb-8 pt-24 sm:px-8 sm:pt-28">
       <div className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col">
-        <div className="flex items-center justify-between">
-          <p className="label text-muted">Full-stack developer · Cyber security student</p>
-          <p className="label flex items-center gap-2 text-ink-2">
-            <span className="relative flex size-2">
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-60" />
-              <span className="relative inline-flex size-2 rounded-full bg-accent" />
-            </span>
-            Ready to build your project
-          </p>
-        </div>
-
-        <div className="relative mt-10 flex-1 sm:mt-14">
+        <div className="relative flex-1">
           <motion.div style={wide ? { x: nameX } : undefined} className="relative z-10">
             <h1 className="display text-[clamp(4.2rem,17vw,16rem)] lg:text-[clamp(8rem,14.5vw,15rem)] font-extrabold">
               <SplitText text="Aayush" tag="span" splitType="chars" delay={45} duration={1.1} trigger="load" textAlign="left" mask hoverEffect="none" className="block" />
