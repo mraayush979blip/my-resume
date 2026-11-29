@@ -484,9 +484,11 @@ export function WorkBook() {
       // in-page links (nav, "Start a project") release the hold, and the book lets the
       // smooth scroll to that section pass straight through instead of catching it
       const releaseOnAnchor = (e: MouseEvent) => {
-        if (!(e.target as HTMLElement).closest?.('a[href^="#"]')) return;
+        const t = (e.target as HTMLElement).closest?.('a[href^="#"], [data-pass-through]');
+        if (!t) return;
         intent.disable();
-        passingUntil = performance.now() + 2200;
+        // long enough for the slowest in-page glide (Back to top from the very bottom)
+        passingUntil = performance.now() + (t.hasAttribute('data-pass-through') ? 3600 : 2200);
       };
       document.addEventListener('click', releaseOnAnchor, true);
 
@@ -571,9 +573,9 @@ export function WorkList() {
         cards.forEach((card, i) => {
           const next = cards[i + 1];
           if (!next) return;
-          const st = { trigger: next, start: 'top bottom', end: 'top 15%', scrub: 0.5 };
-          gsap.fromTo(card, { scale: 1 }, { scale: 0.9 + i * 0.006, ease: 'none', scrollTrigger: st });
-          gsap.fromTo(card.querySelector('[data-dim]'), { opacity: 0 }, { opacity: 0.3, ease: 'none', scrollTrigger: { ...st } });
+          const st = { trigger: next, start: 'top bottom', end: 'top 15%', scrub: true }; // follow every frame (60/90/120 Hz)
+          gsap.fromTo(card, { scale: 1 }, { scale: 0.9 + i * 0.006, ease: 'none', force3D: true, scrollTrigger: st });
+          gsap.fromTo(card.querySelector('[data-dim]'), { opacity: 0 }, { opacity: 0.3, ease: 'none', force3D: true, scrollTrigger: { ...st } });
         });
       });
       // one swipe = one whole card: when a swipe ends inside the stack, glide to the next card's resting
@@ -615,7 +617,7 @@ export function WorkList() {
         const to = target;
         // after Lenis' own touch-end handling, which would otherwise override this glide
         setTimeout(() => {
-          if (lenis) lenis.scrollTo(to, { duration: 0.75, easing: t => 1 - Math.pow(1 - t, 3) });
+          if (lenis) lenis.scrollTo(to, { duration: 0.85, easing: t => 1 - Math.pow(1 - t, 4) });
           else window.scrollTo({ top: to, behavior: 'smooth' });
         }, 0);
       };
@@ -636,7 +638,7 @@ export function WorkList() {
       {/* first card: the front cover, same as the book */}
       <article
         data-mcard
-        className="sticky h-[min(72svh,560px)] origin-top overflow-hidden rounded-2xl shadow-[0_-12px_40px_-18px_rgb(0_0_0/0.45)]"
+        className="sticky h-[min(72svh,560px)] origin-top overflow-hidden rounded-2xl shadow-[0_-12px_40px_-18px_rgb(0_0_0/0.45)] [backface-visibility:hidden] will-change-transform"
         style={{ top: 'calc(4.5rem - 8px)' }}
       >
         <FrontCover />
@@ -646,7 +648,7 @@ export function WorkList() {
         <article
           key={i}
           data-mcard
-          className="sticky origin-top overflow-hidden rounded-2xl will-change-transform shadow-[0_-12px_40px_-18px_rgb(0_0_0/0.45)]"
+          className="sticky origin-top overflow-hidden rounded-2xl shadow-[0_-12px_40px_-18px_rgb(0_0_0/0.45)] [backface-visibility:hidden] will-change-transform"
           style={{ background: p.tone, color: p.ink, top: `calc(4.5rem + ${i * 8}px)` }}
         >
           <div className="h-[36svh] min-h-[220px] w-full">
@@ -682,7 +684,7 @@ export function WorkList() {
       {/* last card: the back cover, same as the book */}
       <article
         data-mcard
-        className="sticky h-[min(72svh,560px)] origin-top overflow-hidden rounded-2xl shadow-[0_-12px_40px_-18px_rgb(0_0_0/0.45)]"
+        className="sticky h-[min(72svh,560px)] origin-top overflow-hidden rounded-2xl shadow-[0_-12px_40px_-18px_rgb(0_0_0/0.45)] [backface-visibility:hidden] will-change-transform"
         style={{ top: `calc(4.5rem + ${n * 8}px)` }}
       >
         <BackCover card />

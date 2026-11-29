@@ -163,8 +163,12 @@ export default function ThankYou() {
     { scope: root }
   );
 
+  // a long, smooth glide back to the top; the pinned book lets it pass (data-pass-through)
   const toTop = () => {
-    if (lenis) lenis.scrollTo(0, { duration: 1.8 });
+    const distance = window.scrollY;
+    const duration = Math.min(3.2, 1.2 + distance / 6000);
+    const easeInOutQuart = (t: number) => (t < 0.5 ? 8 * t ** 4 : 1 - (-2 * t + 2) ** 4 / 2);
+    if (lenis) lenis.scrollTo(0, { duration, easing: easeInOutQuart, force: true });
     else window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -194,6 +198,7 @@ export default function ThankYou() {
       <div data-after className="mx-auto mt-10 flex w-full max-w-[1400px] flex-col gap-5 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
         <p className="label text-muted">for scrolling all the way down</p>
         <button
+          data-pass-through
           onClick={toTop}
           className="group inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full border border-ink/80 px-5 py-3 text-sm font-medium transition-colors hover:bg-ink hover:text-paper sm:py-2.5"
         >
