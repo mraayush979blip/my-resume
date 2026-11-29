@@ -51,7 +51,7 @@ function Panel({ p, className = '' }: { p: Project; className?: string }) {
 }
 
 /** Photo (or typographic stand-in) for a project. */
-function Visual({ p, rounded = true, panel = true }: { p: Project; rounded?: boolean; panel?: boolean }) {
+function Visual({ p, rounded = true, panel = true, zoom = false }: { p: Project; rounded?: boolean; panel?: boolean; zoom?: boolean }) {
   const r = rounded ? 'rounded-xl' : '';
   if (!p.image) {
     return (
@@ -68,10 +68,10 @@ function Visual({ p, rounded = true, panel = true }: { p: Project; rounded?: boo
         <>
           {/* branded artwork: show all of it, and fill the rest of the page with a soft blur of the same image */}
           <img src={asset(p.image)} alt="" aria-hidden loading="lazy" decoding="async" className="absolute inset-0 size-full scale-125 object-cover opacity-80 blur-2xl" />
-          <img src={asset(p.image)} alt={p.imageAlt} loading="lazy" decoding="async" className="absolute inset-0 size-full object-contain drop-shadow-[0_12px_30px_rgb(0_0_0/0.35)]" />
+          <img src={asset(p.image)} alt={p.imageAlt} loading="lazy" decoding="async" className={`absolute inset-0 size-full object-contain drop-shadow-[0_12px_30px_rgb(0_0_0/0.35)] ${zoom ? 'scale-[1.08]' : ''}`} />
         </>
       ) : (
-        <img src={asset(p.image)} alt={p.imageAlt} loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover" />
+        <img src={asset(p.image)} alt={p.imageAlt} loading="lazy" decoding="async" className={`absolute inset-0 size-full object-cover ${zoom ? 'scale-[1.14]' : ''}`} />
       )}
       {panel && p.overlay && p.panel && (
         <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/85 via-black/45 to-black/10 p-6 text-white sm:p-8">
@@ -652,7 +652,7 @@ export function WorkList() {
           style={{ background: p.tone, color: p.ink, top: `calc(4.5rem + ${i * 8}px)` }}
         >
           <div className="h-[36svh] min-h-[220px] w-full">
-            <Visual p={p} rounded={false} panel={false} />
+            <Visual p={p} rounded={false} panel={false} zoom />
           </div>
           <span data-dim className="pointer-events-none absolute inset-0 z-10 bg-black opacity-0" />
           <div className="flex min-h-[42svh] flex-col p-6 sm:p-8">

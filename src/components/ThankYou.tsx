@@ -102,7 +102,54 @@ export default function ThankYou() {
         );
         tl.from('[data-after]', { opacity: 0, y: 20, duration: 0.4 }, '-=0.2');
 
-        return () => floating?.kill();
+        // at the very bottom, trying to scroll further replays the whole sign-off
+        let replaying: gsap.core.Timeline | null = null;
+        const replay = () => {
+          if (replaying?.isActive()) return;
+          if (!small && tl.progress() < 1) return; // laptops: only once it has been fully built by scrolling
+          floating?.kill();
+          floating = null;
+          const dots = root.current?.querySelector('[data-dot]');
+          replaying = gsap
+            .timeline({ defaults: { ease: 'power3.out' }, onComplete: startFloat })
+            .to(chars, {
+              xPercent: () => gsap.utils.random(small ? -80 : -140, small ? 80 : 140),
+              yPercent: () => gsap.utils.random(small ? -130 : -220, small ? 110 : 160),
+              rotation: () => gsap.utils.random(-70, 70),
+              scale: () => gsap.utils.random(0.25, 1.7),
+              opacity: 0,
+              duration: 0.45,
+              ease: 'power2.in',
+              stagger: { each: 0.025, from: 'random' },
+            })
+            .set(floats, { yPercent: 0, backgroundPositionX: '100%' })
+            .to(dots ?? [], { yPercent: -900, scale: 0.4, autoAlpha: 0, duration: 0.35, ease: 'power2.in' }, 0)
+            .to(chars, { xPercent: 0, yPercent: 0, rotation: 0, scale: 1, opacity: 1, duration: 0.9, stagger: { each: 0.05, from: 'random' } })
+            .to(floats, { backgroundPositionX: '0%', duration: 0.5, ease: 'power2.inOut', stagger: 0.06 }, '-=0.3')
+            .to(dots ?? [], { yPercent: 0, scale: 1, autoAlpha: 1, duration: 0.7, ease: 'bounce.out' }, '-=0.4');
+        };
+        const atBottom = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+        const onWheel = (e: WheelEvent) => {
+          if (e.deltaY > 0 && atBottom()) replay();
+        };
+        let touchY = 0;
+        const onTouchStart = (e: TouchEvent) => {
+          touchY = e.touches[0].clientY;
+        };
+        const onTouchMove = (e: TouchEvent) => {
+          if (touchY - e.touches[0].clientY > 30 && atBottom()) replay(); // finger moving up = scrolling on
+        };
+        window.addEventListener('wheel', onWheel, { passive: true });
+        window.addEventListener('touchstart', onTouchStart, { passive: true });
+        window.addEventListener('touchmove', onTouchMove, { passive: true });
+
+        return () => {
+          floating?.kill();
+          replaying?.kill();
+          window.removeEventListener('wheel', onWheel);
+          window.removeEventListener('touchstart', onTouchStart);
+          window.removeEventListener('touchmove', onTouchMove);
+        };
       });
 
       // a little hop on hover
@@ -125,7 +172,7 @@ export default function ThankYou() {
     <section
       ref={root}
       aria-label="Thank you"
-      className="relative flex flex-col justify-center overflow-hidden px-4 py-20 sm:px-8 md:min-h-[100svh] md:py-24"
+      className="relative flex flex-col justify-center overflow-hidden px-4 pb-16 pt-20 sm:px-8 md:min-h-[100svh] md:py-24"
     >
       <h2 className="display mx-auto w-full max-w-[1400px] text-[36vw] font-extrabold !leading-[0.8] tracking-[-0.06em] md:text-[clamp(6rem,30vw,30rem)]">
         {lines.map((line, li) => (

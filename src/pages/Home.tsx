@@ -11,7 +11,6 @@ import ClickSpark from '../components/reactbits/ClickSpark';
 import DecryptedText from '../components/reactbits/DecryptedText';
 
 import Nav from '../components/Nav';
-import Footer from '../components/Footer';
 import { Arrow, GitHubIcon, LinkedInIcon } from '../components/Icons';
 import { useSmoothScroll } from '../components/useSmoothScroll';
 import { WorkBook, WorkList } from '../components/WorkBook';
@@ -396,7 +395,6 @@ export default function Home() {
           <Contact />
           <ThankYou />
         </main>
-        <Footer />
       </div>
     </ClickSpark>
   );
