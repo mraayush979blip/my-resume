@@ -51,6 +51,7 @@ function Panel({ p, className = '' }: { p: Project; className?: string }) {
 }
 
 /** Photo (or typographic stand-in) for a project. */
+/* project photos load eagerly: inside sticky, scaled cards some mobile browsers never start lazy images */
 function Visual({ p, rounded = true, panel = true, zoom = false }: { p: Project; rounded?: boolean; panel?: boolean; zoom?: boolean }) {
   const r = rounded ? 'rounded-xl' : '';
   if (!p.image) {
@@ -67,11 +68,11 @@ function Visual({ p, rounded = true, panel = true, zoom = false }: { p: Project;
       {p.contain ? (
         <>
           {/* branded artwork: show all of it, and fill the rest of the page with a soft blur of the same image */}
-          <img src={asset(p.image)} alt="" aria-hidden loading="lazy" decoding="async" className="absolute inset-0 size-full scale-125 object-cover opacity-80 blur-2xl" />
-          <img src={asset(p.image)} alt={p.imageAlt} loading="lazy" decoding="async" className={`absolute inset-0 size-full object-contain drop-shadow-[0_12px_30px_rgb(0_0_0/0.35)] ${zoom ? 'scale-[1.08]' : ''}`} />
+          <img src={asset(p.image)} alt="" aria-hidden decoding="async" className="absolute inset-0 size-full scale-125 object-cover opacity-80 blur-2xl" />
+          <img src={asset(p.image)} alt={p.imageAlt} decoding="async" className={`absolute inset-0 size-full object-contain drop-shadow-[0_12px_30px_rgb(0_0_0/0.35)] ${zoom ? 'scale-[1.08]' : ''}`} />
         </>
       ) : (
-        <img src={asset(p.image)} alt={p.imageAlt} loading="lazy" decoding="async" className={`absolute inset-0 size-full object-cover ${zoom ? 'scale-[1.14]' : ''}`} />
+        <img src={asset(p.image)} alt={p.imageAlt} decoding="async" className={`absolute inset-0 size-full object-cover ${zoom ? 'scale-[1.14]' : ''}`} />
       )}
       {panel && p.overlay && p.panel && (
         <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/85 via-black/45 to-black/10 p-6 text-white sm:p-8">
@@ -324,9 +325,6 @@ export function WorkBook() {
       const host = document.createElement('div');
       el.appendChild(host);
       const pages = Array.from(src.children).map(node => node.cloneNode(true) as HTMLElement);
-      // the copies live in a fresh tree: lazy images there would wait for an intersection that never
-      // re-fires, so load them normally (they are small WebPs)
-      pages.forEach(pg => pg.querySelectorAll('img[loading="lazy"]').forEach(img => img.removeAttribute('loading')));
       pages.forEach(pg => host.appendChild(pg));
       // copies have no React handlers: contents entries jump via a delegated listener
       const onHostClick = (e: MouseEvent) => {
