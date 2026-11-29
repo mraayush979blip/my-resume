@@ -1,7 +1,6 @@
 import { useRef } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import type { Observer } from 'gsap/Observer';
 import { useGSAP } from '@gsap/react';
 import { Arrow } from './Icons';
 import { lenis } from './useSmoothScroll';
@@ -165,7 +164,8 @@ function IndexPage({ onJump }: { onJump: (k: number) => void }) {
 
 /* ---------- the book (desktop) ---------- */
 
-function BackCover() {
+/** `card`: on phones there is no book, so it reads as the next card rather than a page number. */
+function BackCover({ card = false }: { card?: boolean }) {
   return (
     <div className="relative flex size-full flex-col justify-between bg-[#1b1a17] p-[9%] text-[#f3efe6]">
       <p className="font-mono text-[11px] uppercase tracking-[0.18em] opacity-60">Aayush Sharma · Work 2025–26</p>
@@ -175,7 +175,7 @@ function BackCover() {
           <br />
           could be
           <br />
-          <span className="text-[#ff6a3d]">page 24.</span>
+          <span className="text-[#ff6a3d]">{card ? 'the next one.' : 'page 24.'}</span>
         </p>
         <a
           href="#contact"
@@ -441,128 +441,40 @@ export function WorkBook() {
   );
 }
 
-/* ---------- small screens: card stack ---------- */
+/* ---------- small screens: sticky card stack ---------- */
 
-/*
- * The stack pins once it reaches the top of the screen. While pinned, each swipe (or wheel notch)
- * moves exactly one card — page scrolling is held still, so a fast flick can't skip cards.
- * Swiping past the last card (a back cover, like the book) or before the first lets the page scroll on.
- */
 export function WorkList() {
-  const stage = useRef<HTMLDivElement>(null);
-  const observer = useRef<Observer | null>(null);
+  const wrap = useRef<HTMLDivElement>(null);
 
+  // stacking: each card pins near the top and the one underneath shrinks and dims as the next slides over it
   useGSAP(
     () => {
-      const el = stage.current;
-      if (!el) return;
       const cards = gsap.utils.toArray<HTMLElement>('[data-mcard]');
-      const dims = cards.map(c => c.querySelector('[data-dim]'));
-      const last = cards.length - 1;
-      const below = () => window.innerHeight;
-      let index = 0;
-      let animating = false;
-      let usedThisTouch = false; // one card per finger-down, however long the drag
-
-      gsap.set(cards.slice(1), { y: below });
-
-      const go = (to: number) => {
-        if (animating) return;
-        if (to < 0 || to > last) {
-          // past either end: hand scrolling back to the page
-          intent.disable();
-          return;
-        }
-        animating = true;
-        const fwd = to > index;
-        const tl = gsap.timeline({
-          defaults: { duration: 0.65, ease: 'power3.out' },
-          onComplete: () => {
-            // a short pause so the tail of a wheel flick doesn't trigger the next card
-            gsap.delayedCall(0.18, () => (animating = false));
-          },
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        cards.forEach((card, i) => {
+          const next = cards[i + 1];
+          if (!next) return;
+          const st = { trigger: next, start: 'top bottom', end: 'top 15%', scrub: 0.5 };
+          gsap.fromTo(card, { scale: 1 }, { scale: 0.9 + i * 0.006, ease: 'none', scrollTrigger: st });
+          gsap.fromTo(card.querySelector('[data-dim]'), { opacity: 0 }, { opacity: 0.3, ease: 'none', scrollTrigger: { ...st } });
         });
-        if (fwd) {
-          tl.to(cards[to], { y: 0 }, 0)
-            .to(cards[index], { scale: 0.92, y: -10 }, 0)
-            .to(dims[index], { opacity: 0.35 }, 0);
-        } else {
-          tl.to(cards[index], { y: below(), ease: 'power3.in', duration: 0.55 }, 0)
-            .to(cards[to], { scale: 1, y: 0 }, 0.1)
-            .to(dims[to], { opacity: 0 }, 0.1);
-        }
-        index = to;
-      };
-
-      const step = (self: Observer, dir: 1 | -1) => {
-        const touch = self.event?.type.startsWith('touch') || self.event?.type.startsWith('pointer');
-        if (touch) {
-          if (usedThisTouch) return;
-          usedThisTouch = true;
-        }
-        go(index + dir);
-      };
-
-      const intent = ScrollTrigger.observe({
-        type: 'wheel,touch',
-        wheelSpeed: -1,
-        tolerance: 12,
-        preventDefault: true,
-        onPress: () => {
-          usedThisTouch = false;
-        },
-        onUp: self => step(self, 1), // finger moves up → next card
-        onDown: self => step(self, -1),
-        onEnable(self) {
-          lenis?.stop();
-          const saved = self.scrollY();
-          const hold = () => self.scrollY(saved);
-          (self as Observer & { _hold?: () => void })._hold = hold;
-          document.addEventListener('scroll', hold, { passive: false });
-        },
-        onDisable(self) {
-          const hold = (self as Observer & { _hold?: () => void })._hold;
-          if (hold) document.removeEventListener('scroll', hold);
-          lenis?.start();
-        },
       });
-      intent.disable();
-      observer.current = intent;
-
-      ScrollTrigger.create({
-        trigger: el,
-        pin: true,
-        start: 'top top',
-        end: '+=160',
-        onEnter: self => {
-          if (intent.isEnabled) return;
-          self.scroll(self.start + 1);
-          intent.enable();
-        },
-        onEnterBack: self => {
-          if (intent.isEnabled) return;
-          self.scroll(self.end - 1);
-          intent.enable();
-        },
-      });
-
-      return () => intent.kill();
+      return () => mm.revert();
     },
-    { scope: stage }
+    { scope: wrap }
   );
 
-  // an in-page link (e.g. "Start a project" → #contact) must release the scroll lock first
-  const release = (e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest('a[href^="#"]')) observer.current?.disable();
-  };
-
-  const card = 'absolute inset-x-3 top-16 origin-top overflow-hidden rounded-2xl shadow-[0_-12px_40px_-18px_rgb(0_0_0/0.45)] will-change-transform sm:inset-x-8';
-
   return (
-    <div ref={stage} onClickCapture={release} className="relative h-[100svh] overflow-hidden">
+    <div ref={wrap} className="flex flex-col gap-[38svh] pb-[10svh]">
       {projects.map((p, i) => (
-        <article key={i} data-mcard className={card} style={{ background: p.tone, color: p.ink, zIndex: i + 1 }}>
-          <div className="aspect-[16/9] max-h-[26svh] w-full">
+        <article
+          key={i}
+          data-mcard
+          className="sticky origin-top overflow-hidden rounded-2xl will-change-transform shadow-[0_-12px_40px_-18px_rgb(0_0_0/0.45)]"
+          style={{ background: p.tone, color: p.ink, top: `calc(4.5rem + ${i * 8}px)` }}
+        >
+          <div className="aspect-[16/9] max-h-[30svh] w-full">
             <Visual p={p} rounded={false} panel={false} />
           </div>
           <span data-dim className="pointer-events-none absolute inset-0 z-10 bg-black opacity-0" />
@@ -588,13 +500,13 @@ export function WorkList() {
         </article>
       ))}
       {/* last card: the back cover, same as the book */}
-      <article data-mcard className={`${card} h-[min(72svh,560px)]`} style={{ zIndex: n + 1 }}>
-        <BackCover />
-        <span data-dim className="pointer-events-none absolute inset-0 z-10 bg-black opacity-0" />
+      <article
+        data-mcard
+        className="sticky h-[min(72svh,560px)] origin-top overflow-hidden rounded-2xl shadow-[0_-12px_40px_-18px_rgb(0_0_0/0.45)]"
+        style={{ top: `calc(4.5rem + ${n * 8}px)` }}
+      >
+        <BackCover card />
       </article>
-      <p className="pointer-events-none absolute inset-x-0 bottom-4 text-center font-mono text-[10px] uppercase tracking-[0.2em] text-muted">
-        Swipe for the next one
-      </p>
     </div>
   );
 }

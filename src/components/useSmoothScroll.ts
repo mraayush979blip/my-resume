@@ -12,8 +12,15 @@ export let lenis: Lenis | null = null;
 export function useSmoothScroll() {
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    // smooth the mouse wheel only; touch keeps the phone's native scrolling
-    const l = new Lenis({ lerp: 0.1, anchors: { offset: -20 }, syncTouch: false, touchMultiplier: 1 });
+    // Touch: the page follows the finger 1:1 and stops when it lifts — no fling/momentum
+    // (inertia = |velocity|^0 = 1px), so a quick swipe can't race through the card stack.
+    const l = new Lenis({
+      lerp: 0.1,
+      anchors: { offset: -20 },
+      syncTouch: true,
+      touchInertiaExponent: 0,
+      touchMultiplier: 1,
+    });
     lenis = l;
     l.on('scroll', ScrollTrigger.update);
     const tick = (time: number) => l.raf(time * 1000);
