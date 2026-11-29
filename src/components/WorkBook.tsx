@@ -250,13 +250,13 @@ function SpiralBinding() {
 }
 
 /* Collage of every client's world, for the front cover. [col, row, colSpan, rowSpan] on a 6×8 grid */
-const COLLAGE: { src: string; alt: string; at: [number, number, number, number] }[] = [
-  { src: 'img/mahaurja_preview.webp', alt: 'Mahaurja biomass plant', at: [1, 1, 4, 3] },
-  { src: 'img/bhavna_mehndi.webp', alt: 'Bridal mehndi', at: [5, 1, 2, 2] },
-  { src: 'img/petricor_herbs.webp', alt: 'Herbal powders', at: [5, 3, 2, 2] },
-  { src: 'img/gocanteen_thali.webp', alt: 'Thali', at: [1, 4, 2, 2] },
+const COLLAGE: { src: string; alt: string; at: [number, number, number, number]; fit?: string; bg?: string }[] = [
+  { src: 'img/mahaurja_erp_plant.webp', alt: 'Mahaurja biomass plant', at: [1, 1, 4, 3] },
+  { src: 'img/petricor_brand.webp', alt: 'Petricor herbal extracts', at: [5, 1, 2, 2] },
+  { src: 'img/agriverse_brand.webp', alt: 'Dharaa mulching sheets', at: [5, 3, 2, 2] },
+  { src: 'img/gocanteen_brand.webp', alt: 'GoCanteen', at: [1, 4, 2, 2], fit: 'object-cover object-left' },
   { src: 'img/kirtee_lighting.webp', alt: 'Architectural lighting', at: [3, 4, 2, 3] },
-  { src: 'img/agriverse_fields.webp', alt: 'Mulched crop rows', at: [5, 5, 2, 2] },
+  { src: 'img/bhavna_brand.webp', alt: 'Bhawna Arts', at: [5, 5, 2, 2], fit: 'object-contain p-1', bg: '#fbf3e7' },
   { src: 'img/certificate_handing.webp', alt: 'Certificate from the HOD', at: [1, 6, 2, 2] },
   { src: 'img/mahaurja_erp_husk.webp', alt: 'Rice husk', at: [3, 7, 2, 2] },
   { src: 'img/jawahar_speech.webp', alt: 'Speech in Indore', at: [5, 7, 2, 2] },
@@ -271,9 +271,9 @@ function FrontCover() {
           <div
             key={c.src}
             className="overflow-hidden rounded-[3px] bg-black/40"
-            style={{ gridColumn: `${c.at[0]} / span ${c.at[2]}`, gridRow: `${c.at[1]} / span ${c.at[3]}` }}
+            style={{ gridColumn: `${c.at[0]} / span ${c.at[2]}`, gridRow: `${c.at[1]} / span ${c.at[3]}`, background: c.bg }}
           >
-            <img src={asset(c.src)} alt={c.alt} className="size-full object-cover" />
+            <img src={asset(c.src)} alt={c.alt} className={`size-full ${c.fit ?? 'object-cover'}`} />
           </div>
         ))}
       </div>
