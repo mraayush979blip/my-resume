@@ -165,11 +165,24 @@ export default function ThankYou() {
 
   // a long, smooth glide back to the top; the pinned book lets it pass (data-pass-through)
   const toTop = () => {
+    // phones: the browser's own smooth scroll runs on the compositor, so the sticky card stack stays
+    // rock-steady on the way up (a JS-driven glide makes sticky cards trail a frame behind and jiggle)
+    if (window.matchMedia('(max-width: 767px), (pointer: coarse)').matches || !lenis) {
+      lenis?.stop();
+      const done = () => {
+        window.removeEventListener('scrollend', done);
+        clearTimeout(fallback);
+        lenis?.start();
+      };
+      const fallback = window.setTimeout(done, 4000);
+      window.addEventListener('scrollend', done, { once: true });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     const distance = window.scrollY;
     const duration = Math.min(3.2, 1.2 + distance / 6000);
     const easeInOutQuart = (t: number) => (t < 0.5 ? 8 * t ** 4 : 1 - (-2 * t + 2) ** 4 / 2);
-    if (lenis) lenis.scrollTo(0, { duration, easing: easeInOutQuart, force: true });
-    else window.scrollTo({ top: 0, behavior: 'smooth' });
+    lenis.scrollTo(0, { duration, easing: easeInOutQuart, force: true });
   };
 
   return (
