@@ -309,3 +309,22 @@ html.theme-wave * {
     rgb(0 0 0 / 0.08) 100%
   );
 }
+
+/* no text selection, image dragging or long-press menus (save image / link preview) — except in form fields */
+html {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+img,
+svg,
+a {
+  -webkit-user-drag: none;
+  user-drag: none;
+}
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}

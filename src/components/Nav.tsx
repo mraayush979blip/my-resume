@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import ThemeToggle from './ThemeToggle';
+import CornerWave from './CornerWave';
 
 type Item = { label: string; href: string };
 
@@ -49,8 +50,30 @@ export default function Nav({ items: sectionItems, home = '#top' }: { items: Ite
 
   return (
     <>
-    {/* theme switch floats in the top-right corner, independent of the hiding header */}
-    <ThemeToggle />
+    {/* corner blobs: theme (right) and, on phones, the menu (left); both tuck away while scrolling down */}
+    <ThemeToggle tucked={hidden && !open} />
+    <CornerWave
+      side="left"
+      label={open ? 'Close menu' : 'Open menu'}
+      expanded={open}
+      onClick={() => setOpen(o => !o)}
+      tucked={hidden && !open}
+      className="md:hidden"
+    >
+      <span className="relative block h-[14px] w-[20px]" aria-hidden>
+        {[0, 1, 2].map(i => (
+          <span
+            key={i}
+            className="absolute left-0 h-[2px] w-full rounded-full bg-current transition-all duration-300"
+            style={
+              open
+                ? { top: 6, transform: `rotate(${i === 0 ? 45 : i === 2 ? -45 : 0}deg)`, opacity: i === 1 ? 0 : 1 }
+                : { top: i * 6, transform: 'none', opacity: 1 }
+            }
+          />
+        ))}
+      </span>
+    </CornerWave>
     <motion.header
       initial={{ y: -90, opacity: 0 }}
       animate={{ y: hidden && !open ? -90 : 0, opacity: 1 }}
@@ -58,13 +81,6 @@ export default function Nav({ items: sectionItems, home = '#top' }: { items: Ite
       className="pointer-events-none fixed inset-x-0 top-3 z-50 px-3 sm:top-4 sm:px-6"
     >
       <div className="mx-auto flex max-w-[1400px] items-center justify-start md:justify-center">
-        <button
-          className="pointer-events-auto rounded-full border border-rule bg-paper/95 px-4 py-2 text-sm font-medium shadow-[0_8px_30px_-12px_rgb(0_0_0/0.35)] md:hidden"
-          onClick={() => setOpen(o => !o)}
-          aria-expanded={open}
-        >
-          {open ? 'Close' : 'Menu'}
-        </button>
 
         <nav
           aria-label="Primary"
@@ -97,7 +113,7 @@ export default function Nav({ items: sectionItems, home = '#top' }: { items: Ite
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -12, scale: 0.98 }}
             transition={{ duration: 0.25 }}
-            className="pointer-events-auto mx-auto mt-3 max-w-[1400px] overflow-hidden rounded-3xl border border-rule bg-paper p-3 shadow-[0_20px_50px_-20px_rgb(0_0_0/0.5)] md:hidden"
+            className="pointer-events-auto mx-auto mt-[78px] max-w-[1400px] overflow-hidden rounded-3xl border border-rule bg-paper p-3 shadow-[0_20px_50px_-20px_rgb(0_0_0/0.5)] md:hidden"
           >
             {items.map((it, i) => (
               <motion.a

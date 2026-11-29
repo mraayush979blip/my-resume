@@ -1,5 +1,6 @@
 import { useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
+import CornerWave from './CornerWave';
 
 type Theme = 'light' | 'dark';
 
@@ -42,21 +43,8 @@ function waveFrames(cx: number, cy: number) {
   return frames;
 }
 
-/** quarter-circle around the top-right corner (100,0) with a rippling rim; `phase` moves the ripples */
-function cornerBlob(phase: number) {
-  const pts: string[] = [];
-  const steps = 40;
-  for (let k = 0; k <= steps; k++) {
-    const a = Math.PI / 2 + (k / steps) * (Math.PI / 2); // from straight down to straight left
-    const r = 74 + 5 * Math.sin(a * 7 + phase);
-    pts.push(`${(100 + r * Math.cos(a)).toFixed(1)},${(r * Math.sin(a)).toFixed(1)}`);
-  }
-  return `M100,0 L${pts.join(' L')} Z`;
-}
-const CORNER_A = cornerBlob(0);
-const CORNER_B = cornerBlob(Math.PI);
-
-export default function ThemeToggle() {
+/** `tucked`: slide up out of view (phones, while scrolling down) */
+export default function ThemeToggle({ tucked = false }: { tucked?: boolean }) {
   const [theme, setTheme] = useState<Theme>(read);
   const dark = theme === 'dark';
 
@@ -87,24 +75,20 @@ export default function ThemeToggle() {
   };
 
   return (
-    <button
+    <CornerWave
+      side="right"
       onClick={toggle}
-      aria-label={`Switch to ${dark ? 'light' : 'dark'} theme`}
-      className="corner-wave group fixed right-0 top-0 z-[60] size-[86px] origin-top-right transition-transform duration-300 ease-out hover:scale-110 focus-visible:scale-110 focus-visible:outline-none"
+      label={`Switch to ${dark ? 'light' : 'dark'} theme`}
+      tucked={tucked}
+      className={tucked ? 'md:translate-y-0' : ''}
     >
-      {/* a quarter-circle with a rippling edge, tucked into the corner */}
-      <svg viewBox="0 0 100 100" className="absolute inset-0 size-full overflow-visible drop-shadow-[0_6px_14px_rgb(0_0_0/0.25)]" aria-hidden>
-        <path d={CORNER_A} fill="var(--ink)">
-          <animate attributeName="d" dur="5s" repeatCount="indefinite" values={`${CORNER_A};${CORNER_B};${CORNER_A}`} calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" />
-        </path>
-      </svg>
-      <span className="absolute right-[18px] top-[18px] grid size-6 place-items-center text-paper transition-transform duration-500 group-hover:rotate-[24deg]">
+      <span className="transition-transform duration-500 group-hover:rotate-[24deg]">
         {dark ? (
           <svg viewBox="0 0 24 24" className="size-[18px]" fill="currentColor"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" /></svg>
         ) : (
           <svg viewBox="0 0 24 24" className="size-[19px]" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
         )}
       </span>
-    </button>
+    </CornerWave>
   );
 }

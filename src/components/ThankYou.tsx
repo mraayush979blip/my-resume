@@ -63,21 +63,25 @@ export default function ThankYou() {
           gsap.to(floats, { yPercent: 0, duration: 0.4 });
         };
 
+        const small = window.innerWidth < 768;
+        // phones: a real entrance — the whole sequence plays once as soon as the words come into view
+        // laptops: the sequence follows the scroll
         const tl = gsap.timeline({
           defaults: { ease: 'power3.out' },
-          scrollTrigger: {
-            trigger: root.current,
-            start: 'top 85%',
-            // phones: end where the page can actually scroll to (the section sits near the very bottom)
-            end: () => (window.innerWidth < 768 ? 'bottom bottom' : 'center 55%'),
-            scrub: 0.8,
-            onLeave: startFloat,
-            onEnterBack: stopFloat,
-          },
+          onComplete: small ? startFloat : undefined,
+          scrollTrigger: small
+            ? { trigger: root.current, start: 'top 70%', toggleActions: 'play none none none', once: true }
+            : {
+                trigger: root.current,
+                start: 'top 85%',
+                end: 'center 55%',
+                scrub: 0.8,
+                onLeave: startFloat,
+                onEnterBack: stopFloat,
+              },
         });
 
         // 1. scattered letters fly into place
-        const small = window.innerWidth < 768;
         tl.from(chars, {
           xPercent: () => gsap.utils.random(small ? -80 : -140, small ? 80 : 140),
           yPercent: () => gsap.utils.random(small ? -130 : -220, small ? 110 : 160),
