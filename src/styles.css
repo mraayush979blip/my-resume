@@ -167,16 +167,13 @@ body {
   opacity: 0.7;
 }
 
-/* student post marquee — transform-only, pauses on hover */
+/* student post marquee — transform-only, keeps moving under the cursor */
 .marquee-track {
   animation: marquee 90s linear infinite;
   will-change: transform;
 }
 .marquee-reverse {
   animation-direction: reverse;
-}
-.marquee-row:hover .marquee-track {
-  animation-play-state: paused;
 }
 @keyframes marquee {
   from { transform: translateX(0); }

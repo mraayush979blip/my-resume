@@ -16,15 +16,13 @@ import { Arrow, GitHubIcon, LinkedInIcon } from '../components/Icons';
 import { useSmoothScroll } from '../components/useSmoothScroll';
 import { WorkBook, WorkList } from '../components/WorkBook';
 import StudentWall from '../components/StudentWall';
-import { asset, posts, profile, projects, toolbox } from '../data';
+import { asset, profile, projects } from '../data';
 
 
 const navItems = [
   { label: 'About', href: '#about' },
   { label: 'Work', href: '#work' },
   { label: 'Students', href: '#students' },
-  { label: 'Toolbox', href: '#toolbox' },
-  { label: 'Writing', href: '#writing' },
   { label: 'Contact', href: '#contact' },
 ];
 
@@ -228,11 +226,10 @@ function About() {
           I'd rather ship than tinker. The things I've built are used by plant engineers, overseas buyers, hungry students, and professors who used to take attendance on paper.
         </ScrollReveal>
 
-        <div className="mt-20 grid gap-10 sm:grid-cols-3">
+        <div className="mt-20 grid gap-10 sm:grid-cols-2">
           {[
             { k: 'Studying', v: profile.degree, d: profile.school },
             { k: 'Right now', v: profile.now, d: 'and running LevelOne on the side.' },
-            { k: 'How I work', v: 'Security first, then speed, then polish.', d: 'RLS on every table. Auth that assumes someone is trying. Motion only where it helps.' },
           ].map((f, i) => (
             <Reveal key={f.k} delay={i * 0.1}>
               <p className="label mb-3 text-accent">{f.k}</p>
@@ -263,9 +260,7 @@ function Work() {
   return (
     <section id="work" className="py-24 sm:py-32">
       <div className="mx-auto max-w-[1400px] px-4 sm:px-8">
-        <SectionHead n="02" label="Selected work">
-          <p className="label text-muted">({String(projects.length).padStart(2, '0')} shipped)</p>
-        </SectionHead>
+        <SectionHead n="02" label="Selected work" />
         <h2 className="display mb-10 max-w-6xl text-[clamp(2.6rem,7vw,6.5rem)] font-extrabold">
           Eleven projects, <Underline>real clients</Underline>, no tutorials.
         </h2>
@@ -285,104 +280,9 @@ function Students() {
   return (
     <section id="students" className="overflow-hidden py-24 sm:py-32">
       <div className="mx-auto max-w-[1400px] px-4 sm:px-8">
-        <SectionHead n="03" label="Students">
-          <p className="label hidden text-muted sm:block">LevelOne · on LinkedIn</p>
-        </SectionHead>
+        <SectionHead n="03" label="Students" />
       </div>
       <StudentWall />
-    </section>
-  );
-}
-
-function Toolbox() {
-  return (
-    <section id="toolbox" className="px-4 py-24 sm:px-8 sm:py-32">
-      <div className="mx-auto max-w-[1400px]">
-        <SectionHead n="04" label="Toolbox">
-          <p className="label hidden text-muted sm:block">what I reach for</p>
-        </SectionHead>
-        <div>
-          {toolbox.map((row, i) => (
-            <Reveal key={row.group} delay={i * 0.05}>
-              <div className="grid gap-3 border-b border-rule py-7 md:grid-cols-12 md:gap-8">
-                <p className="label pt-2 text-muted md:col-span-3">
-                  <span className="text-accent">{String(i + 1).padStart(2, '0')}</span> {row.group}
-                </p>
-                <p className="display text-[clamp(1.6rem,3.4vw,2.9rem)] font-semibold !leading-[1.15] md:col-span-9">
-                  {row.items.map((t, j) => (
-                    <span key={t}>
-                      <span className="cursor-default transition-colors duration-200 hover:text-accent">{t}</span>
-                      {j < row.items.length - 1 && <span className="text-rule"> / </span>}
-                    </span>
-                  ))}
-                </p>
-              </div>
-            </Reveal>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Writing() {
-  return (
-    <section id="writing" className="bg-night px-4 py-24 text-day dark:border-y dark:border-rule dark:bg-paper-2 sm:px-8 sm:py-32">
-      <div className="mx-auto max-w-[1400px]">
-        <div className="mb-14 grid gap-8 lg:grid-cols-12">
-          <div className="lg:col-span-7">
-            <p className="label mb-6 text-day/60">
-              <span className="text-accent">05</span> — Writing
-            </p>
-            <h2 className="display text-[clamp(2.6rem,6vw,5.5rem)] font-extrabold">
-              I write about what I build, and what breaks.
-            </h2>
-          </div>
-          <div className="flex items-end lg:col-span-4 lg:col-start-9">
-            <p className="text-lg text-day/70">
-              Short posts on LinkedIn — architecture decisions, launches, post-mortems.{' '}
-              <span className="text-day">
-                <CountUp to={53400} separator="," duration={2.2} />+ impressions
-              </span>{' '}
-              so far.
-            </p>
-          </div>
-        </div>
-
-        <ul className="border-t border-day/15">
-          {posts.map((post, i) => (
-            <li key={post.title}>
-              <Reveal delay={i * 0.06}>
-                <a
-                  href={post.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="group relative grid gap-3 overflow-hidden border-b border-day/15 py-7 md:grid-cols-12 md:items-center md:gap-8"
-                >
-                  <span className="absolute inset-0 origin-bottom scale-y-0 bg-accent transition-transform duration-500 ease-[cubic-bezier(.2,.8,.2,1)] group-hover:scale-y-100" />
-                  <span className="label relative text-day/50 group-hover:text-white md:col-span-2 md:pl-2">{post.date}</span>
-                  <span className="relative md:col-span-7">
-                    <span className="display block text-2xl font-semibold !leading-tight sm:text-3xl">{post.title}</span>
-                    <span className="mt-2 block text-day/60 group-hover:text-white/90">“{post.quote}”</span>
-                  </span>
-                  <span className="relative flex items-center justify-between gap-4 md:col-span-3 md:justify-end md:pr-2">
-                    <span className="font-mono text-sm text-day/60 group-hover:text-white">
-                      {post.views.toLocaleString('en-IN')} views · {post.reactions} reactions
-                    </span>
-                    <Arrow className="size-5 transition-transform duration-300 group-hover:rotate-45" />
-                  </span>
-                </a>
-              </Reveal>
-            </li>
-          ))}
-        </ul>
-
-        <div className="mt-10">
-          <a href={profile.linkedin} target="_blank" rel="noreferrer" className="link-u inline-flex items-center gap-2 text-lg">
-            <LinkedInIcon className="size-5" /> Follow on LinkedIn
-          </a>
-        </div>
-      </div>
     </section>
   );
 }
@@ -411,7 +311,7 @@ function Contact() {
   return (
     <section id="contact" className="px-4 pb-16 pt-24 sm:px-8 sm:pt-36">
       <div className="mx-auto max-w-[1400px]">
-        <SectionHead n="06" label="Contact" />
+        <SectionHead n="04" label="Contact" />
         <SplitText
           text="Got something that needs to ship?"
           tag="h2"
@@ -503,8 +403,6 @@ export default function Home() {
           <About />
           <Work />
           <Students />
-          <Toolbox />
-          <Writing />
           <Contact />
         </main>
         <Footer />

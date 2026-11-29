@@ -127,9 +127,7 @@ function CoverPage() {
       <p className="font-mono text-[11px] uppercase tracking-wider opacity-60">Aayush Sharma · Work 2025–26</p>
       <div>
         <p className="display text-[clamp(3rem,6vw,6.5rem)] font-extrabold">Selected<br />work.</p>
-        <p className="mt-5 max-w-sm text-lg leading-snug opacity-75">
-          {n} things I designed, built and shipped for real clients and real users. One spread each.
-        </p>
+
       </div>
       <p className="flex items-center gap-3 font-mono text-xs uppercase tracking-wider">
         <span className="book-nudge inline-block">→</span> Scroll to turn the page

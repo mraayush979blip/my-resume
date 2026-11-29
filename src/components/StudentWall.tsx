@@ -33,11 +33,8 @@ function PostCard({ post, i }: { post: StudentPost; i: number }) {
         <LinkedInIcon className="size-5 shrink-0 text-[#0a66c2]" />
       </div>
       <p className="mt-4 line-clamp-6 whitespace-pre-line text-[14px] leading-relaxed text-ink-2">{post.text}</p>
-      <div className="mt-auto flex items-center justify-between pt-4 font-mono text-[11px] text-muted">
-        <span>
-          {post.likes} reactions · {post.comments} comments
-        </span>
-        <span className="text-ink transition-colors group-hover:text-accent">View post ↗</span>
+      <div className="mt-auto flex justify-end pt-4 font-mono text-[11px]">
+        <span className="transition-colors group-hover:text-accent">View post ↗</span>
       </div>
     </a>
   );
@@ -58,19 +55,11 @@ function Row({ posts, reverse, offset }: { posts: StudentPost[]; reverse?: boole
 
 export default function StudentWall() {
   const half = Math.ceil(studentPosts.length / 2);
-  const likes = studentPosts.reduce((a, p) => a + p.likes, 0);
-  const comments = studentPosts.reduce((a, p) => a + p.comments, 0);
   return (
     <div>
-      <div className="mx-auto mb-12 grid max-w-[1400px] gap-8 px-4 sm:px-8 lg:grid-cols-12">
-        <h2 className="display text-[clamp(2.6rem,6vw,5.5rem)] font-extrabold lg:col-span-8">
-          350+ students. {studentPosts.length} of them posted about it.
-        </h2>
-        <p className="self-end text-lg text-ink-2 lg:col-span-4">
-          Public LinkedIn posts from people learning on LevelOne — {likes} reactions and {comments} comments between them.
-          Tap any card to read the original.
-        </p>
-      </div>
+      <h2 className="display mx-auto mb-12 max-w-[1400px] px-4 text-[clamp(2.6rem,6vw,5.5rem)] font-extrabold sm:px-8">
+        What LevelOne students say.
+      </h2>
       <Row posts={studentPosts.slice(0, half)} offset={0} />
       <Row posts={studentPosts.slice(half)} offset={half} reverse />
       <div className="mx-auto mt-8 max-w-[1400px] px-4 sm:px-8">
