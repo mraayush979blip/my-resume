@@ -202,7 +202,7 @@ function Marquee() {
 
 function About() {
   return (
-    <section id="about" className="px-4 py-24 sm:px-8 sm:py-36">
+    <section id="about" className="px-4 pb-8 pt-24 sm:px-8 sm:pb-12 sm:pt-32">
       <div className="mx-auto max-w-[1400px]">
         <SectionHead n="01" label="About" />
         <ScrollReveal
@@ -216,15 +216,15 @@ function About() {
           I'd rather ship than tinker. The things I've built are used by plant engineers, overseas buyers, hungry students, and professors who used to take attendance on paper.
         </ScrollReveal>
 
-        <div className="mt-20 grid gap-10 sm:grid-cols-2">
+        <div className="mt-14 grid border-y border-rule sm:mt-20 sm:grid-cols-2">
           {[
             { k: 'Studying', v: profile.degree, d: profile.school },
             { k: 'Right now', v: profile.now, d: profile.nowDetail },
           ].map((f, i) => (
-            <Reveal key={f.k} delay={i * 0.1}>
-              <p className="label mb-3 text-accent">{f.k}</p>
-              <p className="text-xl font-medium leading-snug">{f.v}</p>
-              <p className="mt-2 text-muted">{f.d}</p>
+            <Reveal key={f.k} delay={i * 0.1} className={`py-8 sm:py-10 ${i ? 'border-t border-rule sm:border-l sm:border-t-0 sm:pl-10' : 'sm:pr-10'}`}>
+              <p className="label mb-4 text-accent">{f.k}</p>
+              <p className="display text-[clamp(1.7rem,3vw,2.6rem)] font-bold !leading-[1.05]">{f.v}</p>
+              <p className="mt-4 max-w-xl text-lg leading-snug text-ink-2">{f.d}</p>
             </Reveal>
           ))}
         </div>
@@ -248,7 +248,7 @@ function useIsDesktop() {
 function Work() {
   const desktop = useIsDesktop();
   return (
-    <section id="work" className="py-24 sm:py-32">
+    <section id="work" className="pb-24 pt-16 sm:pb-32 sm:pt-20">
       <div className="mx-auto max-w-[1400px] px-4 sm:px-8">
         <SectionHead n="02" label="Selected work" />
         <h2 className="display mb-10 max-w-6xl text-[clamp(2.6rem,7vw,6.5rem)] font-extrabold">
