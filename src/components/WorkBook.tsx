@@ -4,7 +4,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import { PageFlip } from 'page-flip/dist/js/page-flip.module.js';
 import { Arrow } from './Icons';
-import { lenis } from './useSmoothScroll';
+import { lenis, touchEnd } from './useSmoothScroll';
 import { asset, projects, type Project } from '../data';
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
@@ -324,6 +324,9 @@ export function WorkBook() {
       const host = document.createElement('div');
       el.appendChild(host);
       const pages = Array.from(src.children).map(node => node.cloneNode(true) as HTMLElement);
+      // the copies live in a fresh tree: lazy images there would wait for an intersection that never
+      // re-fires, so load them normally (they are small WebPs)
+      pages.forEach(pg => pg.querySelectorAll('img[loading="lazy"]').forEach(img => img.removeAttribute('loading')));
       pages.forEach(pg => host.appendChild(pg));
       // copies have no React handlers: contents entries jump via a delegated listener
       const onHostClick = (e: MouseEvent) => {
@@ -575,13 +578,72 @@ export function WorkList() {
           gsap.fromTo(card.querySelector('[data-dim]'), { opacity: 0 }, { opacity: 0.3, ease: 'none', scrollTrigger: { ...st } });
         });
       });
-      return () => mm.revert();
+      // one swipe = one whole card: when a swipe ends inside the stack, glide to the next card's resting
+      // spot in the swipe direction (never further), instead of the generic momentum glide
+      const el = wrap.current;
+      if (!el) return () => mm.revert();
+      const rests = () => {
+        const gap = parseFloat(getComputedStyle(el).rowGap) || 0;
+        let y = el.getBoundingClientRect().top + window.scrollY;
+        return cards.map(c => {
+          const r = y - (parseFloat(getComputedStyle(c).top) || 0);
+          y += c.offsetHeight + gap;
+          return Math.round(r);
+        });
+      };
+      let startY = 0;
+      let startScroll = 0;
+      const onStart = (e: TouchEvent) => {
+        startY = e.touches[0].clientY;
+        startScroll = window.scrollY;
+      };
+      const onEnd = (e: TouchEvent) => {
+        const moved = startY - (e.changedTouches[0]?.clientY ?? startY); // > 0: finger went up (scroll down)
+        if (Math.abs(moved) < 24) return;
+        const at = rests();
+        const first = at[0];
+        const last = at[at.length - 1];
+        const now = window.scrollY;
+        const vh = window.innerHeight;
+        let target: number | undefined;
+        if (moved > 0 && now >= first - vh * 0.7 && now < last - 2) {
+          // the next resting spot after where this swipe started (so a long drag still moves one card)
+          target = at.find(t => t > startScroll + 40);
+        } else if (moved < 0 && now > first + 2 && now <= last + vh * 0.5) {
+          target = [...at].reverse().find(t => t < startScroll - 40);
+        }
+        if (target === undefined) return;
+        touchEnd.handled = true;
+        const to = target;
+        // after Lenis' own touch-end handling, which would otherwise override this glide
+        setTimeout(() => {
+          if (lenis) lenis.scrollTo(to, { duration: 0.75, easing: t => 1 - Math.pow(1 - t, 3) });
+          else window.scrollTo({ top: to, behavior: 'smooth' });
+        }, 0);
+      };
+      // capture phase so this runs before the generic glide listener
+      window.addEventListener('touchstart', onStart, { passive: true, capture: true });
+      window.addEventListener('touchend', onEnd, { passive: true, capture: true });
+      return () => {
+        window.removeEventListener('touchstart', onStart, { capture: true });
+        window.removeEventListener('touchend', onEnd, { capture: true });
+        mm.revert();
+      };
     },
     { scope: wrap }
   );
 
   return (
     <div ref={wrap} className="flex flex-col gap-[38svh] pb-[10svh]">
+      {/* first card: the front cover, same as the book */}
+      <article
+        data-mcard
+        className="sticky h-[min(72svh,560px)] origin-top overflow-hidden rounded-2xl shadow-[0_-12px_40px_-18px_rgb(0_0_0/0.45)]"
+        style={{ top: 'calc(4.5rem - 8px)' }}
+      >
+        <FrontCover />
+        <span data-dim className="pointer-events-none absolute inset-0 z-10 bg-black opacity-0" />
+      </article>
       {projects.map((p, i) => (
         <article
           key={i}

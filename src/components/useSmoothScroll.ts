@@ -8,6 +8,8 @@ gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ ignoreMobileResize: true });
 
 export let lenis: Lenis | null = null;
+/** set by a section that handles the end of a swipe itself (the phone card stack), so the generic glide skips it */
+export const touchEnd = { handled: false };
 
 /** How far a flick keeps gliding: finger speed (px/ms) × this many ms … */
 const GLIDE_MS = 260;
@@ -44,6 +46,10 @@ export function useSmoothScroll() {
       while (samples.length > 2 && e.timeStamp - samples[0].t > 100) samples.shift();
     };
     const onEnd = (e: TouchEvent) => {
+      if (touchEnd.handled) {
+        touchEnd.handled = false;
+        return;
+      }
       if (samples.length < 2) return;
       const a = samples[0];
       const b = samples[samples.length - 1];

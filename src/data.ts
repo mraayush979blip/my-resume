@@ -55,9 +55,9 @@ export const projects: Project[] = [
     status: 'In production',
     tone: '#22303a',
     ink: '#e8eef2',
-    image: 'img/mahaurja_erp_husk.webp',
-    imageAlt: 'Rice husk, one of the raw materials the plant turns into pellets',
-    overlay: true,
+    image: 'img/mahaurja_erp_plant.webp',
+    imageAlt: 'Aerial view of the Mahaurja biomass pellet plant at sunset',
+    contain: true,
     panel: ['truck MP-13-GA-4471  ·  groundnut shell', '  ✓ gate entry · checklist passed', '  ✓ weighbridge · net 18.42 t', '  ✓ QC · moisture 9.8%, GCV ok', '  ✓ yard pit B-3 → batch #2241', '→ traceable to the farmer and the customer'],
     oneLiner: 'The software that runs India’s third-largest biomass pellet plant — every truck, from gate to dispatch, traceable both ways.',
     summary:
@@ -444,8 +444,8 @@ export const projects: Project[] = [
   },
   {
     slug: 'bhavna-arts',
-    name: 'Bhavna Arts',
-    short: 'Bhavna Arts',
+    name: 'Bhawna Arts',
+    short: 'Bhawna Arts',
     kind: 'Mehndi studio · Ujjain',
     year: '2026',
     status: 'Live',
@@ -457,7 +457,7 @@ export const projects: Project[] = [
     url: 'https://bhavnaarts.vercel.app/',
     oneLiner: 'Booking site and design gallery for a bridal mehndi artist in Ujjain.',
     summary:
-      'Most bookings for a mehndi artist come through Instagram DMs. Bhavna Arts gets a proper home: a gallery of her bridal, Arabic and party designs, and an enquiry form that lands in a panel she can check from her phone.',
+      'Most bookings for a mehndi artist come through Instagram DMs. Bhawna Arts gets a proper home: a gallery of her bridal, Arabic and party designs, and an enquiry form that lands in a panel she can check from her phone.',
     stats: [
       { value: '60+', label: 'designs in the gallery' },
       { value: '3', label: 'styles: bridal, Arabic, party' },
