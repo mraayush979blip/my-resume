@@ -119,20 +119,15 @@ function Hero() {
             </h1>
           </motion.div>
 
-          {/* pinned photo */}
+          {/* pinned photo: tilts toward the cursor, can be picked up and tossed (it springs back to its pin) */}
           <motion.figure
             style={wide ? { y: photoY, rotate: photoR } : { rotate: -3 }}
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: 0.5, duration: 1, ease: [0.2, 0.8, 0.2, 1] }}
-            className="relative z-0 mx-auto mt-10 w-[min(78vw,340px)] bg-[#fbfaf7] p-3 pb-12 shadow-[0_20px_50px_-20px_rgb(0_0_0/0.35)] lg:absolute lg:right-[2%] lg:top-[-4%] lg:mt-0 lg:w-[300px] xl:w-[340px]"
+            className="relative z-20 mx-auto mt-10 w-[min(78vw,340px)] [perspective:900px] lg:absolute lg:right-[2%] lg:top-[-4%] lg:mt-0 lg:w-[300px] xl:w-[340px]"
           >
-            <span className="tape -top-3 left-1/2 -translate-x-1/2 rotate-[-4deg]" />
-            <img src={asset('img/portrait.webp')} alt="Aayush Sharma" className="aspect-[4/5] w-full object-cover object-[45%_20%] grayscale" />
-            <figcaption className="absolute bottom-3 left-3 right-3 flex justify-between font-mono text-[11px] text-[#5a564d]">
-              <span>Indore, MP</span>
-              <span>’26</span>
-            </figcaption>
+            <Polaroid draggable={wide} />
           </motion.figure>
         </div>
 
@@ -178,6 +173,55 @@ function Hero() {
         </Reveal>
       </div>
     </section>
+  );
+}
+
+function Polaroid({ draggable }: { draggable: boolean }) {
+  const rx = useSpring(0, { stiffness: 220, damping: 18 });
+  const ry = useSpring(0, { stiffness: 220, damping: 18 });
+  const [wiggle, setWiggle] = useState(0);
+
+  const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse') return;
+    const r = e.currentTarget.getBoundingClientRect();
+    ry.set(((e.clientX - r.left) / r.width - 0.5) * 18);
+    rx.set(-((e.clientY - r.top) / r.height - 0.5) * 14);
+  };
+  const reset = () => {
+    rx.set(0);
+    ry.set(0);
+  };
+
+  return (
+    <motion.div
+      style={{ rotateX: rx, rotateY: ry, transformStyle: 'preserve-3d' }}
+      animate={wiggle ? { rotate: [0, -5, 4, -2, 0] } : undefined}
+      transition={{ duration: 0.55, ease: 'easeOut' }}
+      key={wiggle}
+      drag={draggable}
+      dragSnapToOrigin
+      dragElastic={0.55}
+      dragTransition={{ bounceStiffness: 260, bounceDamping: 14 }}
+      whileDrag={{ scale: 1.06, rotate: 6, cursor: 'grabbing', boxShadow: '0 40px 70px -25px rgb(0 0 0 / 0.45)' }}
+      onPointerMove={onMove}
+      onPointerLeave={reset}
+      onTap={(e: PointerEvent) => {
+        if (e.pointerType !== 'mouse') setWiggle(w => w + 1);
+      }}
+      className={`relative bg-[#fbfaf7] p-3 pb-12 shadow-[0_20px_50px_-20px_rgb(0_0_0/0.35)] ${draggable ? 'cursor-grab' : ''}`}
+    >
+      <span className="tape -top-3 left-1/2 -translate-x-1/2 rotate-[-4deg]" />
+      <img
+        src={asset('img/portrait.webp')}
+        alt="Aayush Sharma"
+        draggable={false}
+        className="pointer-events-none aspect-[4/5] w-full object-cover object-[45%_20%] grayscale"
+      />
+      <figcaption className="absolute bottom-3 left-3 right-3 flex justify-between font-mono text-[11px] text-[#5a564d]">
+        <span>Indore, MP</span>
+        <span>’26</span>
+      </figcaption>
+    </motion.div>
   );
 }
 
@@ -278,6 +322,7 @@ function Students() {
 
 function Contact() {
   const [status, setStatus] = useState('');
+  const [flying, setFlying] = useState(0);
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
@@ -290,8 +335,11 @@ function Contact() {
     }
     const subject = encodeURIComponent(`Portfolio enquiry from ${name}`);
     const body = encodeURIComponent(`${message}\n\n— ${name} (${email})`);
-    window.location.href = `mailto:${profile.email}?subject=${subject}&body=${body}`;
+    setFlying(f => f + 1);
     setStatus('Opening your mail app…');
+    window.setTimeout(() => {
+      window.location.href = `mailto:${profile.email}?subject=${subject}&body=${body}`;
+    }, 650);
   };
 
   const field =
@@ -357,8 +405,32 @@ function Contact() {
             </label>
             <div className="flex items-center gap-5">
               <Magnet padding={30} magnetStrength={4}>
-                <button type="submit" className="group inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3.5 font-medium text-white transition-colors hover:bg-ink hover:text-paper">
-                  Send message <Arrow className="size-4 transition-transform group-hover:rotate-45" />
+                <button type="submit" className="group relative inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3.5 font-medium text-white transition-colors hover:bg-ink hover:text-paper">
+                  Send message
+                  <span className="relative inline-block size-4">
+                    {/* on send, the arrow takes off along a curve and a fresh one drops back in */}
+                    <motion.span
+                      key={flying}
+                      className="absolute inset-0"
+                      initial={flying ? { x: -14, y: 14, opacity: 0 } : false}
+                      animate={{ x: 0, y: 0, opacity: 1 }}
+                      transition={{ delay: flying ? 0.55 : 0, duration: 0.35, ease: 'easeOut' }}
+                    >
+                      <Arrow className="size-4 transition-transform group-hover:rotate-45" />
+                    </motion.span>
+                    {flying > 0 && (
+                      <motion.span
+                        key={`plane-${flying}`}
+                        aria-hidden
+                        className="pointer-events-none absolute inset-0 text-accent"
+                        initial={{ x: 0, y: 0, rotate: 45, opacity: 1, scale: 1 }}
+                        animate={{ x: [0, 40, 140, 260], y: [0, -30, -110, -230], rotate: [45, 30, 20, 10], scale: [1, 1.6, 1.4, 0.8], opacity: [1, 1, 1, 0] }}
+                        transition={{ duration: 0.9, ease: 'easeIn' }}
+                      >
+                        <Arrow className="size-4" />
+                      </motion.span>
+                    )}
+                  </span>
                 </button>
               </Magnet>
               <p role="status" aria-live="polite" className="text-sm text-muted">{status}</p>
